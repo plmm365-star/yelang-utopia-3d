@@ -1,0 +1,2899 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="description" content="夜郎理想国 · 首盘感人故事与第三方零冲突开放接口 3D 交互演示沙盘｜内环四座暖光浮岛已开，外环微光空岛虚位以待。" />
+<title>夜郎理想国 // 首盘与开放接口 3D 演示沙盘</title>
+<style>
+  :root {
+    --gold: #f0b354;
+    --gold-bright: #ffd98a;
+    --gold-rgb: 240, 179, 84;
+    --cyan: #5ce1e6;
+    --cyan-rgb: 92, 225, 230;
+    --bg-deep: #050914;
+    --bg-panel: rgba(8, 13, 24, 0.80);
+    --bg-panel-solid: rgba(10, 16, 30, 0.94);
+    --border-subtle: rgba(255, 255, 255, 0.13);
+    --text-main: #f2f5fa;
+    --text-dim: #92a4bd;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 30%, #0d1830 0%, #050914 70%, #03060d 100%);
+    color: var(--text-main);
+    font-family: "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    touch-action: none;
+  }
+
+  #canvas-wrap {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+  }
+
+  #leader-svg {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  #labels-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+  }
+
+  /* 3D 悬浮引线标签（区分：首盘已开暖金 vs 虚位以待幽青） */
+  .poi-label {
+    position: absolute;
+    transform: translate(0, -50%);
+    padding: 5px 10px 5px 9px;
+    background: rgba(7, 12, 22, 0.84);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-left: 2.5px solid var(--gold);
+    border-radius: 5px;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    pointer-events: auto;
+    cursor: pointer;
+    transition: border-color 0.25s, background 0.25s, opacity 0.25s, transform 0.2s;
+    white-space: nowrap;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  }
+
+  .poi-label.slot {
+    border-style: dashed;
+    border-left-style: solid;
+    border-color: rgba(var(--cyan-rgb), 0.42);
+    border-left-color: var(--cyan);
+    background: rgba(6, 17, 28, 0.76);
+  }
+
+  .poi-label.slot.lit {
+    border-style: solid;
+    border-color: rgba(var(--gold-rgb), 0.65);
+    border-left-color: var(--gold-bright);
+    background: rgba(24, 18, 10, 0.88);
+    box-shadow: 0 0 18px rgba(var(--gold-rgb), 0.28);
+  }
+
+  .poi-label:hover {
+    background: rgba(16, 25, 42, 0.96);
+    transform: translate(2px, -50%) scale(1.03);
+  }
+
+  .poi-label .poi-code {
+    font-family: "JetBrains Mono", "Consolas", monospace;
+    font-size: 9px;
+    letter-spacing: 0.08em;
+    color: var(--gold);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    line-height: 1.25;
+  }
+
+  .poi-label.slot .poi-code {
+    color: var(--cyan);
+  }
+
+  .poi-label.slot.lit .poi-code {
+    color: var(--gold-bright);
+  }
+
+  .poi-badge-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 6px currentColor;
+    flex-shrink: 0;
+  }
+
+  .poi-label .poi-name {
+    font-size: 12px;
+    font-weight: 700;
+    color: #f7f9fc;
+    letter-spacing: 0.03em;
+    line-height: 1.35;
+    display: block;
+  }
+
+  .poi-label .poi-sub {
+    font-size: 10px;
+    color: var(--text-dim);
+    display: block;
+    line-height: 1.25;
+  }
+
+  /* 左上：品牌主标题与双环图例 */
+  #hud-top-left {
+    position: fixed;
+    top: 18px;
+    left: 20px;
+    z-index: 10;
+    pointer-events: none;
+  }
+
+  .brand-kicker {
+    font-family: "JetBrains Mono", "Consolas", monospace;
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    color: var(--gold);
+    text-transform: uppercase;
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .brand-kicker::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--gold);
+    box-shadow: 0 0 10px var(--gold);
+  }
+
+  .brand-title {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: #ffffff;
+    text-shadow: 0 2px 16px rgba(0, 0, 0, 0.8);
+  }
+
+  .brand-sub-card {
+    margin-top: 9px;
+    padding: 9px 13px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-subtle);
+    border-left: 3px solid var(--gold);
+    border-radius: 6px;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    max-width: 316px;
+    pointer-events: auto;
+  }
+
+  .brand-tagline {
+    font-size: 11.5px;
+    color: #dde6f2;
+    line-height: 1.48;
+  }
+
+  .legend-row {
+    display: flex;
+    gap: 12px;
+    margin-top: 7px;
+    padding-top: 6px;
+    border-top: 1px solid rgba(255, 255, 255, 0.09);
+    font-size: 10.5px;
+    color: var(--text-dim);
+  }
+
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .legend-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+  }
+  .legend-dot.gold { background: var(--gold); box-shadow: 0 0 8px var(--gold); }
+  .legend-dot.cyan { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+
+  /* 顶部居中：三态视角滤镜 */
+  #mode-switcher {
+    position: fixed;
+    top: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 12;
+    display: flex;
+    gap: 5px;
+    padding: 4px;
+    background: rgba(8, 13, 24, 0.84);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 8px;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+  }
+
+  .mode-btn {
+    appearance: none;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-dim);
+    padding: 6px 14px;
+    border-radius: 5px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 108px;
+    transition: all 0.22s ease;
+  }
+
+  .mode-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.05); }
+
+  .mode-btn.active {
+    color: #fff;
+    background: rgba(var(--gold-rgb), 0.18);
+    border-color: rgba(var(--gold-rgb), 0.65);
+  }
+
+  .mode-btn[data-mode="slots"].active {
+    background: rgba(var(--cyan-rgb), 0.16);
+    border-color: rgba(var(--cyan-rgb), 0.65);
+  }
+
+  .mode-btn .mb-en {
+    font-family: "JetBrains Mono", "Consolas", monospace;
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    opacity: 0.8;
+  }
+
+  .mode-btn.active .mb-en { color: var(--gold-bright); opacity: 1; }
+  .mode-btn[data-mode="slots"].active .mb-en { color: var(--cyan); }
+
+  .mode-btn .mb-zh {
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    margin-top: 1px;
+  }
+
+  /* 右上：开放架构状态面板 + 原创音乐播放器 */
+  #hud-top-right {
+    position: fixed;
+    top: 18px;
+    right: 20px;
+    z-index: 12;
+    width: 256px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .music-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 11px;
+    background: var(--bg-panel);
+    border: 1px solid rgba(var(--gold-rgb), 0.35);
+    border-radius: 7px;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  }
+
+  .music-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    cursor: pointer;
+    flex: 1;
+  }
+
+  .music-eq {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 15px;
+    width: 16px;
+    flex-shrink: 0;
+  }
+
+  .music-eq span {
+    display: block;
+    width: 3px;
+    height: 5px;
+    background: var(--gold);
+    border-radius: 2px;
+    transition: height 0.2s;
+  }
+
+  .music-card.playing .music-eq span:nth-child(1) { animation: eqBounce 0.9s infinite ease-in-out; }
+  .music-card.playing .music-eq span:nth-child(2) { animation: eqBounce 0.65s infinite ease-in-out 0.15s; }
+  .music-card.playing .music-eq span:nth-child(3) { animation: eqBounce 1.05s infinite ease-in-out 0.3s; }
+  .music-card.playing .music-eq span:nth-child(4) { animation: eqBounce 0.78s infinite ease-in-out 0.1s; }
+
+  @keyframes eqBounce {
+    0%, 100% { height: 4px; }
+    50% { height: 15px; }
+  }
+
+  .music-meta {
+    min-width: 0;
+  }
+
+  .music-title {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--gold-bright);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .music-status {
+    font-size: 9.5px;
+    color: var(--text-dim);
+  }
+
+  .music-actions {
+    display: flex;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .icon-pill-btn {
+    appearance: none;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.06);
+    color: #e6eef8;
+    font-size: 10.5px;
+    padding: 4px 7px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .icon-pill-btn:hover {
+    border-color: var(--gold);
+    color: var(--gold-bright);
+  }
+
+  .tele-card {
+    padding: 10px 13px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-subtle);
+    border-top: 2px solid var(--cyan);
+    border-radius: 7px;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  }
+
+  .tele-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 6px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    font-family: "JetBrains Mono", "Consolas", monospace;
+    font-size: 9.5px;
+    letter-spacing: 0.08em;
+    color: var(--cyan);
+  }
+
+  .tele-live {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: #a6bbd2;
+  }
+
+  .tele-live i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #3fe0a5;
+    box-shadow: 0 0 7px #3fe0a5;
+    animation: pulseDot 1.8s infinite;
+  }
+
+  @keyframes pulseDot {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+  }
+
+  .tele-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 3px 0;
+    font-size: 11px;
+  }
+
+  .tele-label { color: var(--text-dim); }
+  .tele-val { font-family: "JetBrains Mono", "Consolas", monospace; font-weight: 700; color: #f2f6fb; }
+  .tele-val.gold { color: var(--gold-bright); }
+  .tele-val.cyan { color: var(--cyan); }
+  .tele-val.ok { color: #54e8ad; }
+
+  .brief-open-btn {
+    margin-top: 8px;
+    width: 100%;
+    padding: 7px 10px;
+    border-radius: 5px;
+    border: 1px solid rgba(var(--gold-rgb), 0.5);
+    background: rgba(var(--gold-rgb), 0.14);
+    color: var(--gold-bright);
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .brief-open-btn:hover {
+    background: rgba(var(--gold-rgb), 0.26);
+    border-color: var(--gold-bright);
+  }
+
+  /* 右侧中部：镜头平滑飞渡 + 核心「点亮空岛」演示按钮 */
+  #camera-dock {
+    position: fixed;
+    right: 20px;
+    top: 56%;
+    transform: translateY(-50%);
+    z-index: 11;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 170px;
+  }
+
+  .dock-caption {
+    font-family: "JetBrains Mono", "Consolas", monospace;
+    font-size: 9px;
+    letter-spacing: 0.14em;
+    color: var(--text-dim);
+    text-align: right;
+    margin-bottom: 1px;
+  }
+
+  .cam-btn {
+    appearance: none;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-subtle);
+    color: #d7e2ef;
+    padding: 7px 11px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 11.5px;
+    font-weight: 600;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .cam-btn .cam-idx {
+    font-family: "JetBrains Mono", "Consolas", monospace;
+    font-size: 9.5px;
+    color: var(--text-dim);
+  }
+
+  .cam-btn:hover {
+    border-color: rgba(var(--gold-rgb), 0.7);
+    color: #fff;
+    transform: translateX(-3px);
+  }
+
+  .cam-btn.active {
+    background: rgba(var(--gold-rgb), 0.2);
+    border-color: var(--gold);
+    color: #fff;
+  }
+
+  .cam-btn.active .cam-idx { color: var(--gold-bright); }
+
+  .cam-btn.slot-cam {
+    border-color: rgba(var(--cyan-rgb), 0.32);
+  }
+
+  .cam-btn.slot-cam.active {
+    background: rgba(var(--cyan-rgb), 0.18);
+    border-color: var(--cyan);
+  }
+
+  .ignite-btn {
+    margin-top: 4px;
+    appearance: none;
+    padding: 9px 11px;
+    border-radius: 6px;
+    border: 1px solid var(--gold-bright);
+    background: linear-gradient(135deg, rgba(240, 179, 84, 0.30), rgba(92, 225, 230, 0.22));
+    color: #fff6df;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    cursor: pointer;
+    box-shadow: 0 0 18px rgba(var(--gold-rgb), 0.26);
+    transition: all 0.22s ease;
+  }
+
+  .ignite-btn:hover {
+    transform: translateY(-1px) scale(1.02);
+    box-shadow: 0 0 24px rgba(var(--gold-rgb), 0.45);
+    background: linear-gradient(135deg, rgba(240, 179, 84, 0.48), rgba(92, 225, 230, 0.30));
+  }
+
+  .reset-slots-btn {
+    appearance: none;
+    padding: 5px 10px;
+    border-radius: 5px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(8, 13, 24, 0.7);
+    color: var(--text-dim);
+    font-size: 10.5px;
+    cursor: pointer;
+    display: none;
+  }
+
+  .reset-slots-btn.visible { display: block; }
+  .reset-slots-btn:hover { color: #fff; border-color: var(--cyan); }
+
+  /* 底部控制栏（桌面端） */
+  #hud-bottom {
+    position: fixed;
+    bottom: 16px;
+    left: 20px;
+    right: 20px;
+    z-index: 10;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    pointer-events: none;
+  }
+
+  .hint-pill {
+    padding: 6px 12px;
+    background: rgba(8, 13, 24, 0.74);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 5px;
+    font-size: 11px;
+    color: var(--text-dim);
+    backdrop-filter: blur(8px);
+  }
+
+  .toggle-group {
+    display: flex;
+    gap: 7px;
+    pointer-events: auto;
+  }
+
+  .mini-toggle {
+    appearance: none;
+    padding: 6px 11px;
+    background: rgba(8, 13, 24, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 5px;
+    color: #cbd5e1;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .mini-toggle.on {
+    border-color: rgba(var(--gold-rgb), 0.65);
+    color: var(--gold-bright);
+  }
+
+  /* 故事与接口速览浮动抽屉卡 */
+  #story-drawer {
+    position: fixed;
+    left: 20px;
+    bottom: 58px;
+    z-index: 15;
+    width: 360px;
+    max-width: calc(100vw - 28px);
+    background: var(--bg-panel-solid);
+    border: 1px solid rgba(var(--gold-rgb), 0.45);
+    border-radius: 10px;
+    padding: 14px 16px;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.65);
+    transform: translateY(20px);
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  #story-drawer.open {
+    transform: translateY(0);
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  #story-drawer.is-slot {
+    border-color: rgba(var(--cyan-rgb), 0.55);
+  }
+
+  .drawer-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 6px;
+  }
+
+  .drawer-tag {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 99px;
+    background: rgba(var(--gold-rgb), 0.18);
+    color: var(--gold-bright);
+    margin-bottom: 4px;
+  }
+
+  #story-drawer.is-slot .drawer-tag {
+    background: rgba(var(--cyan-rgb), 0.16);
+    color: var(--cyan);
+  }
+
+  .drawer-title {
+    font-size: 15.5px;
+    font-weight: 800;
+    color: #fff;
+  }
+
+  .drawer-close {
+    appearance: none;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.06);
+    color: #cfd9e6;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 14px;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+
+  .drawer-story-name {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--gold-bright);
+    margin-bottom: 5px;
+  }
+
+  #story-drawer.is-slot .drawer-story-name {
+    color: var(--cyan);
+  }
+
+  .drawer-body {
+    font-size: 11.8px;
+    color: #d5dfec;
+    line-height: 1.58;
+    margin-bottom: 8px;
+  }
+
+  .drawer-quote {
+    padding: 7px 10px;
+    background: rgba(var(--gold-rgb), 0.12);
+    border-left: 2.5px solid var(--gold);
+    border-radius: 0 5px 5px 0;
+    font-size: 11.5px;
+    color: #ffe7b3;
+    font-weight: 600;
+    margin-bottom: 8px;
+  }
+
+  #story-drawer.is-slot .drawer-quote {
+    background: rgba(var(--cyan-rgb), 0.1);
+    border-left-color: var(--cyan);
+    color: #b7f5f8;
+  }
+
+  .drawer-hook {
+    font-size: 11px;
+    color: var(--text-dim);
+    line-height: 1.48;
+    padding-top: 7px;
+    border-top: 1px solid rgba(255, 255, 255, 0.09);
+  }
+
+  .drawer-hook strong { color: #e8f1fa; }
+
+  .drawer-action-row {
+    margin-top: 10px;
+    display: flex;
+    gap: 8px;
+  }
+
+  .drawer-action-btn {
+    flex: 1;
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--gold);
+    background: rgba(var(--gold-rgb), 0.22);
+    color: #fff4da;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  /* 移动端底部专用控制条（桌面隐藏） */
+  #mobile-bar {
+    display: none;
+  }
+
+  /* 一页纸极简策划弹窗 */
+  #brief-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: rgba(3, 6, 14, 0.78);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+  }
+
+  #brief-modal.open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .brief-box {
+    width: 100%;
+    max-width: 780px;
+    max-height: 86vh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    background: #0b1120;
+    border: 1px solid rgba(var(--gold-rgb), 0.45);
+    border-radius: 12px;
+    padding: 20px 22px;
+    color: #e4ebf5;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.75);
+  }
+
+  .brief-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    margin-bottom: 14px;
+  }
+
+  .brief-head h2 {
+    font-size: 17px;
+    color: var(--gold-bright);
+  }
+
+  .brief-sec {
+    margin-bottom: 14px;
+  }
+
+  .brief-sec h3 {
+    font-size: 13px;
+    color: var(--cyan);
+    margin-bottom: 7px;
+    letter-spacing: 0.04em;
+  }
+
+  .brief-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 9px;
+  }
+
+  .brief-card {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 7px;
+    padding: 10px 12px;
+    font-size: 11.8px;
+    line-height: 1.55;
+  }
+
+  .brief-card strong { color: var(--gold-bright); }
+  .brief-card em { color: #9deef2; font-style: normal; display: block; margin-top: 4px; font-size: 11px; }
+
+  .brief-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    font-size: 11.5px;
+    color: var(--text-dim);
+  }
+
+  .brief-link {
+    color: var(--gold-bright);
+    text-decoration: none;
+    padding: 6px 12px;
+    border: 1px solid rgba(var(--gold-rgb), 0.55);
+    border-radius: 5px;
+    font-weight: 700;
+  }
+
+  /* 吐司提示 */
+  #toast {
+    position: fixed;
+    top: 76px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-10px);
+    z-index: 30;
+    padding: 8px 16px;
+    border-radius: 99px;
+    background: rgba(16, 24, 38, 0.92);
+    border: 1px solid rgba(var(--gold-rgb), 0.65);
+    color: #fff2d1;
+    font-size: 12px;
+    font-weight: 600;
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55);
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.28s ease;
+    white-space: nowrap;
+  }
+
+  #toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* 启动遮罩 */
+  #boot-mask {
+    position: fixed;
+    inset: 0;
+    z-index: 99;
+    background: radial-gradient(circle at 50% 42%, #0e1930 0%, #050914 78%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 11px;
+    transition: opacity 0.65s ease;
+  }
+
+  #boot-mask.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .boot-ring {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 2px solid rgba(var(--cyan-rgb), 0.25);
+    border-top-color: var(--gold);
+    animation: spin 1.1s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .boot-title {
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 0.22em;
+    color: var(--gold-bright);
+  }
+
+  .boot-sub {
+    font-size: 11.5px;
+    color: #8ba0bc;
+  }
+
+  /* =========================================================================
+     微信手机竖屏极致适配 (< 860px)：留出 80% 纯净 3D 画布，手指一转 3 秒看懂
+     ========================================================================= */
+  @media (max-width: 860px) {
+    #hud-top-left {
+      top: calc(10px + env(safe-area-inset-top));
+      left: 12px;
+      right: 120px;
+    }
+    .brand-kicker { font-size: 8.5px; letter-spacing: 0.12em; margin-bottom: 2px; }
+    .brand-title { font-size: 15.5px; }
+    .brand-sub-card { display: none; }
+
+    #mode-switcher,
+    #camera-dock,
+    #hud-bottom,
+    .tele-card {
+      display: none !important;
+    }
+
+    #hud-top-right {
+      top: calc(10px + env(safe-area-inset-top));
+      right: 12px;
+      width: auto;
+      flex-direction: row;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .music-card {
+      padding: 5px 9px;
+      border-radius: 99px;
+    }
+    .music-meta, .music-actions { display: none; }
+    .music-card::after {
+      content: attr(data-short);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--gold-bright);
+      margin-left: 4px;
+    }
+
+    .poi-label {
+      padding: 3px 7px;
+      border-radius: 4px;
+    }
+    .poi-label .poi-code { font-size: 8px; }
+    .poi-label .poi-name { font-size: 10.5px; }
+    .poi-label .poi-sub { display: none; }
+
+    #mobile-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 14;
+      padding: 8px 12px calc(12px + env(safe-area-inset-bottom));
+      background: linear-gradient(180deg, rgba(5, 9, 20, 0) 0%, rgba(5, 9, 20, 0.88) 38%, rgba(5, 9, 20, 0.96) 100%);
+    }
+
+    .m-top-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .m-ignite {
+      flex: 1.4;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--gold-bright);
+      background: linear-gradient(135deg, rgba(240, 179, 84, 0.34), rgba(92, 225, 230, 0.22));
+      color: #fff6df;
+      font-size: 12px;
+      font-weight: 800;
+      box-shadow: 0 0 14px rgba(var(--gold-rgb), 0.25);
+    }
+
+    .m-brief-btn {
+      flex: 0.95;
+      padding: 8px 8px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(12, 20, 36, 0.85);
+      color: #e6effa;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+
+    .m-pills {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      padding-bottom: 2px;
+    }
+    .m-pills::-webkit-scrollbar { display: none; }
+
+    .m-pill {
+      flex-shrink: 0;
+      padding: 6px 11px;
+      border-radius: 99px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: rgba(10, 17, 31, 0.85);
+      color: #ced9e8;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .m-pill.gold-pill { border-color: rgba(var(--gold-rgb), 0.45); }
+    .m-pill.cyan-pill { border-color: rgba(var(--cyan-rgb), 0.4); border-style: dashed; color: #a8eef2; }
+    .m-pill.active {
+      background: rgba(var(--gold-rgb), 0.28);
+      border-color: var(--gold-bright);
+      border-style: solid;
+      color: #fff;
+    }
+    .m-pill.cyan-pill.active {
+      background: rgba(var(--cyan-rgb), 0.22);
+      border-color: var(--cyan);
+    }
+
+    #story-drawer {
+      left: 10px;
+      right: 10px;
+      width: auto;
+      max-width: none;
+      bottom: calc(102px + env(safe-area-inset-bottom));
+      padding: 12px 14px;
+    }
+
+    .brief-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three/build/three.module.js",
+    "three/addons/": "./vendor/three/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+  <div id="boot-mask">
+    <div class="boot-ring"></div>
+    <div class="boot-title">夜郎理想国 // 开放世界沙盘</div>
+    <div class="boot-sub">正在铺展云外浮岛群与第三方共创星轨…</div>
+  </div>
+
+  <div id="canvas-wrap"></div>
+  <svg id="leader-svg"></svg>
+  <div id="labels-layer"></div>
+  <div id="toast"></div>
+
+  <!-- 左上：品牌主标题与双环说明 -->
+  <div id="hud-top-left">
+    <div class="brand-kicker">YELANG OPEN-WORLD SANDBOX // V1.0</div>
+    <div class="brand-title">夜郎理想国 · 首盘与开放接口</div>
+    <div class="brand-sub-card">
+      <div class="brand-tagline">
+        跳出庙堂古装束缚：<strong>内环点亮 4 座人间深情浮岛</strong>立魂定调，<strong>外环微光空岛虚位以待</strong>——后续导演、川黔风物与文旅伙伴皆可零冲突续接。
+      </div>
+      <div class="legend-row">
+        <span class="legend-item"><i class="legend-dot gold"></i>首盘已开（暖光实景）</span>
+        <span class="legend-item"><i class="legend-dot cyan"></i>虚位以待（开放接口槽）</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 顶部居中：三态视角滤镜 -->
+  <div id="mode-switcher">
+    <button class="mode-btn active" data-mode="all">
+      <span class="mb-en">DUAL RING</span>
+      <span class="mb-zh">全景双环</span>
+    </button>
+    <button class="mode-btn" data-mode="core">
+      <span class="mb-en">PHASE-1 (4)</span>
+      <span class="mb-zh">首盘已开</span>
+    </button>
+    <button class="mode-btn" data-mode="slots">
+      <span class="mb-en">OPEN API (5+)</span>
+      <span class="mb-zh">虚位以待</span>
+    </button>
+  </div>
+
+  <!-- 右上：原创木吉他×古琴声景 + 开放架构遥测 -->
+  <div id="hud-top-right">
+    <div class="music-card" id="music-card" data-short="原声">
+      <div class="music-left" id="music-toggle" title="点击播放/暂停原创配乐">
+        <div class="music-eq"><span></span><span></span><span></span><span></span></div>
+        <div class="music-meta">
+          <div class="music-title" id="music-track-name">木吉他 × 古琴合鸣</div>
+          <div class="music-status" id="music-status">轻触开启原创温暖原声</div>
+        </div>
+      </div>
+      <div class="music-actions">
+        <button class="icon-pill-btn" id="music-switch" title="切换曲目">切曲</button>
+      </div>
+    </div>
+
+    <div class="tele-card">
+      <div class="tele-header">
+        <span>OPEN WORLD // PROTOCOL</span>
+        <span class="tele-live"><i></i>零冲突运行</span>
+      </div>
+      <div class="tele-row">
+        <span class="tele-label">已点亮实景浮岛</span>
+        <span class="tele-val gold" id="stat-lit">4 座 (首盘立魂)</span>
+      </div>
+      <div class="tele-row">
+        <span class="tele-label">外环虚位接口槽</span>
+        <span class="tele-val cyan" id="stat-slots">5 槽 (无限拓展)</span>
+      </div>
+      <div class="tele-row">
+        <span class="tele-label">第三方剧情冲突率</span>
+        <span class="tele-val ok">0.0% · 独立成岛</span>
+      </div>
+      <div class="tele-row">
+        <span class="tele-label">时空与风物兼容</span>
+        <span class="tele-val">古今跨界 / 百业泊岸</span>
+      </div>
+      <button class="brief-open-btn" id="btn-open-brief">📄 速览《一页纸母规则与故事策划》</button>
+    </div>
+  </div>
+
+  <!-- 右侧中部：视角平滑飞渡 + 点亮空岛演示大杀器 -->
+  <div id="camera-dock">
+    <div class="dock-caption">ISLANDS &amp; SLOTS</div>
+    <button class="cam-btn active" data-target="overview"><span class="cam-idx">00</span><span>云海全景总览</span></button>
+    <button class="cam-btn" data-target="tingfeng"><span class="cam-idx">01</span><span>听风田园 · 筑院</span></button>
+    <button class="cam-btn" data-target="xingguang"><span class="cam-idx">02</span><span>星光小堡 · 守约</span></button>
+    <button class="cam-btn" data-target="shouyue"><span class="cam-idx">03</span><span>守约酒庐 · 同醉</span></button>
+    <button class="cam-btn" data-target="yundu"><span class="cam-idx">04</span><span>云渡泊岸 · 入港</span></button>
+    <button class="cam-btn slot-cam" data-target="slot_cocreate"><span class="cam-idx">＋</span><span>外环共创接口槽</span></button>
+    <button class="ignite-btn" id="btn-ignite-demo">✨ 模拟点亮一座空岛</button>
+    <button class="reset-slots-btn" id="btn-reset-slots">↺ 重置外环为虚位状态</button>
+  </div>
+
+  <!-- 故事 / 开放接口速览浮动抽屉 -->
+  <div id="story-drawer">
+    <div class="drawer-top">
+      <div>
+        <span class="drawer-tag" id="d-tag">首盘已开 · 现代治愈</span>
+        <div class="drawer-title" id="d-title">听风田园</div>
+      </div>
+      <button class="drawer-close" id="d-close" aria-label="关闭">×</button>
+    </div>
+    <div class="drawer-story-name" id="d-story">《替父筑院的人》</div>
+    <div class="drawer-body" id="d-body"></div>
+    <div class="drawer-quote" id="d-quote"></div>
+    <div class="drawer-hook" id="d-hook"></div>
+    <div class="drawer-action-row" id="d-actions" style="display:none;">
+      <button class="drawer-action-btn" id="d-ignite-this">✨ 立即模拟点亮此开放空岛</button>
+    </div>
+  </div>
+
+  <!-- 底部栏（桌面端） -->
+  <div id="hud-bottom">
+    <div class="hint-pill">单指/鼠标拖拽 360° 旋转 · 滚轮/双指缩放 · 点击任意浮岛或引线标签看故事与接口</div>
+    <div class="toggle-group">
+      <button class="mini-toggle on" id="btn-autorotate">自动环绕: 开</button>
+      <button class="mini-toggle on" id="btn-labels">3D标签: 开</button>
+    </div>
+  </div>
+
+  <!-- 手机微信专用底部操控条 -->
+  <div id="mobile-bar">
+    <div class="m-top-row">
+      <button class="m-ignite" id="m-btn-ignite">✨ 模拟点亮共创空岛</button>
+      <button class="m-brief-btn" id="m-btn-brief">📄 一页纸方案</button>
+    </div>
+    <div class="m-pills" id="m-pills">
+      <button class="m-pill active" data-target="overview">全景双环</button>
+      <button class="m-pill gold-pill" data-target="tingfeng">听风田园</button>
+      <button class="m-pill gold-pill" data-target="xingguang">星光小堡</button>
+      <button class="m-pill gold-pill" data-target="shouyue">守约酒庐</button>
+      <button class="m-pill gold-pill" data-target="yundu">云渡泊岸</button>
+      <button class="m-pill cyan-pill" data-target="slot_cocreate">＋未来共创领地</button>
+      <button class="m-pill cyan-pill" data-target="slot_fengwu">＋川黔风物槽</button>
+      <button class="m-pill cyan-pill" data-target="slot_dream">＋自由筑梦区</button>
+    </div>
+  </div>
+
+  <!-- 一页纸极简策划弹窗 -->
+  <div id="brief-modal">
+    <div class="brief-box">
+      <div class="brief-head">
+        <h2>《夜郎开放世界 · 母规则与“前一盘”故事策划》</h2>
+        <button class="drawer-close" id="brief-close" aria-label="关闭">×</button>
+      </div>
+
+      <div class="brief-sec">
+        <h3>一、 三条极简母规则（为什么绝不冲突、能让无数人接着往下共创？）</h3>
+        <div class="brief-grid" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));">
+          <div class="brief-card">
+            <strong>① 空间：内环立魂 × 外环扩岛</strong><br/>
+            以中央「石环云门」为无界入口，内环点亮 4 座标杆样板岛；外环预设无限微光浮岛槽。第三方认领空岛、搭桥并网，永不推翻既有内容。
+          </div>
+          <div class="brief-card">
+            <strong>② 时间：云外不记年 · 古今同频</strong><br/>
+            跳出单一古装庙堂束缚，凡有执念未了、真情未冷者皆可雨夜推门而入——当代旅人、悬崖守约者、盛唐民国狂客可同桌碰杯。
+          </div>
+          <div class="brief-card">
+            <strong>③ 商业：零口号 · 风物即情感信物</strong><br/>
+            严禁“谁大谁小”直白说教与酒瓶硬贴标；酱酒、古茶、素陶、山珍皆作为“替人说出深情的信物”自然入戏，润物无声完成种草。
+          </div>
+        </div>
+      </div>
+
+      <div class="brief-sec">
+        <h3>二、 “前一盘” 四座首盘浮岛 · 跨度极大的人间戳泪样本</h3>
+        <div class="brief-grid">
+          <div class="brief-card">
+            <strong>01 听风田园 · 《替父筑院的人》</strong><br/>
+            36 岁刚送走父亲的现代大厂建筑师，揣着父亲画在烟盒背面的草图误入云外，亲手筑起竹风小院。落成夜月影成父，一碗温酒敬云海：“爸，屋顶不漏雨了。”
+            <em>开放接口：无缝承接都市治愈、古茶山珍、隐奢民宿与竹木手作。</em>
+          </div>
+          <div class="brief-card">
+            <strong>02 星光小堡 · 《空了五十年的椅子》</strong><br/>
+            老匠人在悬崖小堡独守半生、拆去北墙直面银河，只为让离散故人百里外望见不灭灯光。流星雨夜，故人孙女带着半枚铜扣赴约，拍开埋了五十年的泥封老酒。
+            <em>开放接口：星环投射新岛坐标，承接藏品年份酒、跨代史诗与奇幻支线。</em>
+          </div>
+          <div class="brief-card">
+            <strong>03 守约酒庐 · 《深夜云崖，古今同醉》</strong><br/>
+            凌晨两点打烊前，失意现代创业者、落榜盛唐狂客、带伤民国画痴挤进同一张悬崖炭火桌。三碗糙泥老酒下肚，隔阂融化，千年眼泪与骨气滚烫如初。
+            <em>开放接口：木梁无限挂信物牌，适配单元剧、KOL客串与江湖美食酒馆。</em>
+          </div>
+          <div class="brief-card">
+            <strong>04 云渡泊岸 · 《渡河不问名》</strong><br/>
+            幽蓝灵河摆渡人二十年只渡被现实嫌弃“太慢太笨”的守艺人。老窑工的裂釉素泥碗乘绝壁云索升上云端，盛满山泉映出万家灯火：“慢一点没关系，真东西总会靠岸。”
+            <em>开放接口：全宇宙唯一商业与共创入驻总港，一物一舟一岛牌。</em>
+          </div>
+        </div>
+      </div>
+
+      <div class="brief-footer">
+        <span>提示：点击沙盘中「✨ 模拟点亮空岛」，即可实时看到外环虚位接口如何零冲突长出新岛并连桥并网！</span>
+        <a class="brief-link" href="./plan.html" target="_blank" rel="noopener">打开完整 A4 打印 / 导出 PDF 版 ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 原创音乐标签（本地同源加载，微信友好） -->
+  <audio id="bgm-audio" loop preload="auto" playsinline webkit-playsinline></audio>
+
+  <script type="module">
+  import * as THREE from 'three';
+  import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+  import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+  import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+  import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+  import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+  import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+  // ==========================================================================
+  // 1. 渲染管线（自适应微信手机与桌面，WebGL2 Bloom + 永不白屏安全降级）
+  // ==========================================================================
+  const isMobile = window.innerWidth <= 860 || /MicroMessenger|Android|iPhone|iPad/i.test(navigator.userAgent);
+  const dpr = Math.min(window.devicePixelRatio || 1.5, isMobile ? 1.65 : 2.0);
+
+  const wrap = document.getElementById('canvas-wrap');
+  const renderer = new THREE.WebGLRenderer({
+    antialias: true,
+    powerPreference: 'high-performance',
+    alpha: false
+  });
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  wrap.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x050914);
+  scene.fog = new THREE.FogExp2(0x060b18, 0.0085);
+
+  try {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environmentIntensity = 0.24;
+    pmrem.dispose();
+  } catch (_) {}
+
+  const isPortrait = window.innerHeight > window.innerWidth;
+  const camera = new THREE.PerspectiveCamera(
+    isPortrait ? 49 : 38,
+    window.innerWidth / window.innerHeight,
+    0.2,
+    340
+  );
+
+  const OVERVIEW_POS = isPortrait
+    ? new THREE.Vector3(31.5, 38.5, 45.5)
+    : new THREE.Vector3(26.5, 23.8, 32.8);
+  const OVERVIEW_TGT = new THREE.Vector3(0, 0.3, 0.2);
+  camera.position.copy(OVERVIEW_POS);
+
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.copy(OVERVIEW_TGT);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.055;
+  controls.autoRotate = true;
+  controls.autoRotateSpeed = 0.36;
+  controls.minDistance = 5.2;
+  controls.maxDistance = 82;
+  controls.maxPolarAngle = Math.PI * 0.49;
+
+  // 安全初始化 Bloom 后处理（老旧手机自动降级直出，确保 100% 永不白屏）
+  let composer = null;
+  let bloomPass = null;
+  try {
+    const isWebGL2 = renderer.capabilities.isWebGL2;
+    const rt = new THREE.WebGLRenderTarget(
+      Math.floor(window.innerWidth * dpr),
+      Math.floor(window.innerHeight * dpr),
+      isWebGL2
+        ? { type: THREE.HalfFloatType, samples: isMobile ? 2 : 4 }
+        : { type: THREE.UnsignedByteType }
+    );
+    composer = new EffectComposer(renderer, rt);
+    composer.addPass(new RenderPass(scene, camera));
+    bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      isMobile ? 0.32 : 0.40,
+      0.32,
+      0.86
+    );
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+  } catch (err) {
+    console.warn('Bloom fallback to direct render:', err);
+    composer = null;
+  }
+
+  // ==========================================================================
+  // 2. 全局星穹双色温照明（6500K 月夜星穹冷光 × 2700K 人间琥珀暖光）
+  // ==========================================================================
+  const hemiLight = new THREE.HemisphereLight(0x88b8eb, 0x101829, 0.78);
+  scene.add(hemiLight);
+
+  const moonKey = new THREE.DirectionalLight(0xc4dfff, 1.18);
+  moonKey.position.set(-22, 34, 18);
+  moonKey.castShadow = true;
+  moonKey.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048);
+  moonKey.shadow.camera.left = -26;
+  moonKey.shadow.camera.right = 26;
+  moonKey.shadow.camera.top = 26;
+  moonKey.shadow.camera.bottom = -26;
+  moonKey.shadow.camera.near = 6;
+  moonKey.shadow.camera.far = 85;
+  moonKey.shadow.bias = -0.0006;
+  scene.add(moonKey);
+
+  const warmRim = new THREE.DirectionalLight(0xffb45c, 0.62);
+  warmRim.position.set(22, 12, -18);
+  scene.add(warmRim);
+
+  // ==========================================================================
+  // 3. 通用建模工具与程序化材质库
+  // ==========================================================================
+  const anims = [];
+  const clickableTargets = []; // 射线拾取数组：{ mesh, id }
+
+  function addMesh(parent, geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, cast = true, receive = true) {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    if (rx || ry || rz) m.rotation.set(rx, ry, rz);
+    m.castShadow = cast;
+    m.receiveShadow = receive;
+    parent.add(m);
+    return m;
+  }
+
+  function makeBeaconMat(hex, intensity = 2.4) {
+    return new THREE.MeshStandardMaterial({
+      color: hex,
+      emissive: new THREE.Color(hex),
+      emissiveIntensity: intensity,
+      roughness: 0.2
+    });
+  }
+
+  function makeWarmWindowTex() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#241812';
+    ctx.fillRect(0, 0, 256, 128);
+    for (let x = 14; x < 246; x += 38) {
+      ctx.fillStyle = '#ffbe63';
+      ctx.fillRect(x, 22, 24, 84);
+      ctx.strokeStyle = '#3a2214';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(x, 22, 24, 84);
+      ctx.beginPath();
+      ctx.moveTo(x + 12, 22); ctx.lineTo(x + 12, 106);
+      ctx.moveTo(x, 64); ctx.lineTo(x + 24, 64);
+      ctx.stroke();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  const warmWinTex = makeWarmWindowTex();
+  const M = {
+    rockDark: new THREE.MeshStandardMaterial({ color: 0x222c3a, roughness: 0.90, flatShading: true }),
+    rockMid:  new THREE.MeshStandardMaterial({ color: 0x303d4f, roughness: 0.86, flatShading: true }),
+    rockMoss: new THREE.MeshStandardMaterial({ color: 0x3b5949, roughness: 0.88, flatShading: true }),
+    grass:    new THREE.MeshStandardMaterial({ color: 0x4b7454, roughness: 0.86 }),
+    terrace:  new THREE.MeshStandardMaterial({ color: 0x5c8a5e, roughness: 0.82 }),
+    timber:   new THREE.MeshStandardMaterial({ color: 0x4b2f1f, roughness: 0.72 }),
+    timberLt: new THREE.MeshStandardMaterial({ color: 0x7a4e32, roughness: 0.70 }),
+    thatch:   new THREE.MeshStandardMaterial({ color: 0xb9965b, roughness: 0.92 }),
+    tileDark: new THREE.MeshStandardMaterial({ color: 0x1d2530, roughness: 0.65 }),
+    stone:    new THREE.MeshStandardMaterial({ color: 0x5c6878, roughness: 0.78 }),
+    bronze:   new THREE.MeshStandardMaterial({ color: 0xd9a752, roughness: 0.30, metalness: 0.82 }),
+    bamboo:   new THREE.MeshStandardMaterial({ color: 0x4c8257, roughness: 0.65 }),
+    peach1:   new THREE.MeshStandardMaterial({ color: 0xf09ea8, roughness: 0.72 }),
+    peach2:   new THREE.MeshStandardMaterial({ color: 0xf8c9cf, roughness: 0.72 }),
+    clayJar:  new THREE.MeshStandardMaterial({ color: 0x7b3525, roughness: 0.68 }),
+    linen:    new THREE.MeshStandardMaterial({ color: 0xe6decb, roughness: 0.88, side: THREE.DoubleSide }),
+    warmWin:  new THREE.MeshStandardMaterial({
+      map: warmWinTex,
+      emissive: new THREE.Color(0xffaa44),
+      emissiveMap: warmWinTex,
+      emissiveIntensity: 1.5,
+      roughness: 0.35
+    }),
+    lantern:  makeBeaconMat(0xffae3d, 2.7),
+    amber:    makeBeaconMat(0xffcf70, 2.2),
+    cyanGlow: makeBeaconMat(0x5ce1e6, 2.1),
+    spiritWater: new THREE.MeshStandardMaterial({
+      color: 0x1fc7d4,
+      emissive: new THREE.Color(0x149eb0),
+      emissiveIntensity: 1.1,
+      roughness: 0.14,
+      metalness: 0.35,
+      transparent: true,
+      opacity: 0.86
+    }),
+    waterfall: new THREE.MeshBasicMaterial({
+      color: 0xaef4ff,
+      transparent: true,
+      opacity: 0.56,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    })
+  };
+
+  // 构建倒悬浮空奇峰底座的通用函数
+  function createFloatingPeak(radius, depth, topMat = M.rockMoss) {
+    const g = new THREE.Group();
+    // 顶部微隆平台
+    const topGeo = new THREE.CylinderGeometry(radius * 0.96, radius * 1.05, 0.55, 8);
+    addMesh(g, topGeo, topMat, 0, -0.22, 0);
+    // 主倒悬石锥
+    const bodyGeo = new THREE.ConeGeometry(radius * 1.04, depth, 7);
+    addMesh(g, bodyGeo, M.rockDark, 0, -0.5 - depth * 0.5, 0, Math.PI, 0.3, 0);
+    // 侧挂副石笋增强喀斯特奇崛剪影
+    for (let i = 0; i < 4; i++) {
+      const ang = (i / 4) * Math.PI * 2 + 0.45;
+      const dist = radius * 0.62;
+      const subR = radius * (0.28 + (i % 2) * 0.12);
+      const subD = depth * (0.45 + (i % 3) * 0.15);
+      addMesh(
+        g,
+        new THREE.ConeGeometry(subR, subD, 5),
+        M.rockMid,
+        Math.cos(ang) * dist,
+        -0.55 - subD * 0.45,
+        Math.sin(ang) * dist,
+        Math.PI,
+        ang,
+        0
+      );
+    }
+    return g;
+  }
+
+  // 构建发光弧形连心桥（内环实景桥）
+  function createGlowingBridge(p1, p2, archH = 1.6, hexColor = 0xffbd59, isDashed = false) {
+    const mid = p1.clone().add(p2).multiplyScalar(0.5);
+    mid.y += archH;
+    const curve = new THREE.QuadraticBezierCurve3(p1, mid, p2);
+    const group = new THREE.Group();
+
+    if (!isDashed) {
+      const ropeGeo = new THREE.TubeGeometry(curve, 24, 0.06, 6, false);
+      addMesh(group, ropeGeo, M.timberLt, 0, 0, 0, 0, 0, 0, false, false);
+      const pts = curve.getPoints(10);
+      pts.forEach((pt, idx) => {
+        if (idx === 0 || idx === pts.length - 1) return;
+        addMesh(group, new THREE.BoxGeometry(0.44, 0.05, 0.24), M.timber, pt.x, pt.y + 0.04, pt.z, 0, Math.atan2(p2.x - p1.x, p2.z - p1.z), 0, false, false);
+        if (idx % 2 === 0) {
+          addMesh(group, new THREE.SphereGeometry(0.085, 8, 8), makeBeaconMat(hexColor, 2.3), pt.x, pt.y + 0.26, pt.z, 0, 0, 0, false, false);
+        }
+      });
+    } else {
+      const pts = curve.getPoints(36);
+      const lineGeo = new THREE.BufferGeometry().setFromPoints(pts);
+      const lineMat = new THREE.LineDashedMaterial({
+        color: hexColor,
+        dashSize: 0.55,
+        gapSize: 0.42,
+        transparent: true,
+        opacity: 0.55
+      });
+      const line = new THREE.Line(lineGeo, lineMat);
+      line.computeLineDistances();
+      group.add(line);
+      // 沿虚线流动的光脉冲珠
+      const pulse = addMesh(group, new THREE.SphereGeometry(0.11, 8, 8), makeBeaconMat(hexColor, 2.5), 0, 0, 0, 0, 0, 0, false, false);
+      const phase = Math.random() * 10;
+      anims.push(t => {
+        const u = ((t * 0.16 + phase) % 1);
+        const pos = curve.getPoint(u);
+        pulse.position.copy(pos);
+      });
+    }
+    return group;
+  }
+
+  // ==========================================================================
+  // 4. 深邃星穹、银河光带、底层云海与升腾暖金流萤
+  // ==========================================================================
+  (function buildSkyAndClouds() {
+    // 繁星 + 倾斜银河带
+    const starCount = isMobile ? 1600 : 2800;
+    const pos = new Float32Array(starCount * 3);
+    const col = new Float32Array(starCount * 3);
+    const pal = [
+      new THREE.Color(0xcce2ff),
+      new THREE.Color(0xfff1dc),
+      new THREE.Color(0x88d4f2),
+      new THREE.Color(0xeef5ff)
+    ];
+    for (let i = 0; i < starCount; i++) {
+      const inBand = i < starCount * 0.35;
+      const r = 75 + Math.random() * 110;
+      let theta = Math.random() * Math.PI * 2;
+      let phi = inBand
+        ? Math.PI * 0.34 + (Math.random() - 0.5) * 0.28
+        : Math.acos(2 * Math.random() - 1);
+      pos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      pos[i * 3 + 1] = Math.abs(r * Math.cos(phi)) * 0.9 - 14;
+      pos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+      const c = pal[i % pal.length];
+      const b = inBand ? (0.45 + Math.random() * 0.55) : (0.25 + Math.random() * 0.55);
+      col[i * 3] = c.r * b;
+      col[i * 3 + 1] = c.g * b;
+      col[i * 3 + 2] = c.b * b;
+    }
+    const sGeo = new THREE.BufferGeometry();
+    sGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    sGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    scene.add(new THREE.Points(sGeo, new THREE.PointsMaterial({
+      size: 0.32,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false
+    })));
+
+    // 脚下流云盘（柔和低透云团，呈现浮岛云海质感）
+    const cloudGroup = new THREE.Group();
+    const cloudMat = new THREE.MeshStandardMaterial({
+      color: 0x6f8eb5,
+      emissive: new THREE.Color(0x162640),
+      emissiveIntensity: 0.55,
+      transparent: true,
+      opacity: 0.16,
+      roughness: 0.96,
+      depthWrite: false
+    });
+    const puffGeo = new THREE.SphereGeometry(1, 14, 10);
+    for (let i = 0; i < 42; i++) {
+      const ang = (i / 42) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
+      const rad = 4.5 + Math.random() * 24;
+      const m = new THREE.Mesh(puffGeo, cloudMat);
+      m.position.set(
+        Math.cos(ang) * rad,
+        -5.8 - Math.random() * 2.8,
+        Math.sin(ang) * rad
+      );
+      const sx = 2.6 + Math.random() * 4.4;
+      const sz = 2.2 + Math.random() * 3.8;
+      m.scale.set(sx, 0.55 + Math.random() * 0.45, sz);
+      cloudGroup.add(m);
+    }
+    scene.add(cloudGroup);
+    anims.push(t => { cloudGroup.rotation.y = t * 0.018; });
+
+    // 缓缓升腾的暖金与青玉流萤微粒
+    const ffCount = isMobile ? 120 : 220;
+    const ffPos = new Float32Array(ffCount * 3);
+    const ffCol = new Float32Array(ffCount * 3);
+    const ffSeeds = new Float32Array(ffCount);
+    for (let i = 0; i < ffCount; i++) {
+      const rad = 2 + Math.random() * 22;
+      const ang = Math.random() * Math.PI * 2;
+      ffPos[i * 3] = Math.cos(ang) * rad;
+      ffPos[i * 3 + 1] = -4 + Math.random() * 14;
+      ffPos[i * 3 + 2] = Math.sin(ang) * rad;
+      const isOuter = rad > 13;
+      const c = isOuter ? new THREE.Color(0x63e8ef) : new THREE.Color(0xffc96b);
+      ffCol[i * 3] = c.r;
+      ffCol[i * 3 + 1] = c.g;
+      ffCol[i * 3 + 2] = c.b;
+      ffSeeds[i] = Math.random() * Math.PI * 2;
+    }
+    const ffGeo = new THREE.BufferGeometry();
+    ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
+    ffGeo.setAttribute('color', new THREE.BufferAttribute(ffCol, 3));
+    const ffPts = new THREE.Points(ffGeo, new THREE.PointsMaterial({
+      size: 0.19,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.85,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    }));
+    scene.add(ffPts);
+    anims.push(t => {
+      const arr = ffGeo.attributes.position.array;
+      for (let i = 0; i < ffCount; i++) {
+        arr[i * 3 + 1] += 0.008;
+        if (arr[i * 3 + 1] > 10.5) arr[i * 3 + 1] = -4.5;
+        arr[i * 3] += Math.sin(t * 0.6 + ffSeeds[i]) * 0.003;
+      }
+      ffGeo.attributes.position.needsUpdate = true;
+    });
+
+    // 外环开放宇宙星轨刻度环（R = 17.8）
+    const orbitGroup = new THREE.Group();
+    const orbitRing = addMesh(
+      orbitGroup,
+      new THREE.TorusGeometry(17.8, 0.045, 8, 128),
+      new THREE.MeshBasicMaterial({ color: 0x5ce1e6, transparent: true, opacity: 0.34 }),
+      0, -0.4, 0, Math.PI * 0.5, 0, 0, false, false
+    );
+    const innerRing = addMesh(
+      orbitGroup,
+      new THREE.TorusGeometry(11.6, 0.032, 8, 96),
+      new THREE.MeshBasicMaterial({ color: 0xf0b354, transparent: true, opacity: 0.25 }),
+      0, -0.5, 0, Math.PI * 0.5, 0, 0, false, false
+    );
+    // 刻度光点
+    for (let k = 0; k < 48; k++) {
+      const a = (k / 48) * Math.PI * 2;
+      addMesh(
+        orbitGroup,
+        new THREE.SphereGeometry(k % 4 === 0 ? 0.08 : 0.04, 6, 6),
+        k % 4 === 0 ? M.cyanGlow : M.amber,
+        Math.cos(a) * 17.8, -0.4, Math.sin(a) * 17.8,
+        0, 0, 0, false, false
+      );
+    }
+    scene.add(orbitGroup);
+    anims.push(t => {
+      orbitGroup.rotation.y = t * 0.025;
+      orbitRing.material.opacity = 0.26 + Math.sin(t * 1.4) * 0.08;
+      innerRing.material.opacity = 0.20 + Math.cos(t * 1.2) * 0.06;
+    });
+  })();
+
+  // ==========================================================================
+  // 5. 构建【中枢核心】O(0,0,0) 石环云门主峰
+  // ==========================================================================
+  const coreGroup = new THREE.Group();
+  scene.add(coreGroup);
+
+  const hubGroup = new THREE.Group();
+  hubGroup.add(createFloatingPeak(3.4, 6.2, M.rockMid));
+  // 石阶平台
+  addMesh(hubGroup, new THREE.CylinderGeometry(2.5, 2.8, 0.28, 10), M.stone, 0, 0.14, 0);
+  // 标志性「石环云门」
+  addMesh(hubGroup, new THREE.TorusGeometry(2.15, 0.36, 12, 32), M.stone, 0, 2.35, 0);
+  const portalInnerRing = addMesh(hubGroup, new THREE.TorusGeometry(1.76, 0.055, 8, 36), M.amber, 0, 2.35, 0, 0, 0, 0, false, false);
+  const portalVeil = addMesh(
+    hubGroup,
+    new THREE.CircleGeometry(1.68, 28),
+    new THREE.MeshBasicMaterial({ color: 0xffd584, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false }),
+    0, 2.35, 0, 0, 0, 0, false, false
+  );
+  // 门两侧迎客古松
+  [[-2.2, 0.8], [2.2, -0.7]].forEach(([px, pz]) => {
+    addMesh(hubGroup, new THREE.CylinderGeometry(0.08, 0.13, 1.15, 6), M.timber, px, 0.72, pz);
+    addMesh(hubGroup, new THREE.DodecahedronGeometry(0.55, 0), M.bamboo, px, 1.42, pz);
+  });
+  const hubLight = new THREE.PointLight(0xffbe5c, 4.2, 14, 1.5);
+  hubLight.position.set(0, 2.35, 0.6);
+  hubGroup.add(hubLight);
+  coreGroup.add(hubGroup);
+
+  anims.push(t => {
+    hubGroup.position.y = Math.sin(t * 0.7) * 0.14;
+    portalInnerRing.rotation.z = t * 0.35;
+    portalVeil.material.opacity = 0.10 + Math.sin(t * 1.8) * 0.05;
+  });
+
+  // ==========================================================================
+  // 6. 构建【内环 · 首盘已开】4 座精雕暖光实景浮岛
+  // ==========================================================================
+  function registerClickable(group, id) {
+    const hitSphere = new THREE.Mesh(
+      new THREE.SphereGeometry(3.6, 10, 8),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    hitSphere.position.set(0, 1.0, 0);
+    group.add(hitSphere);
+    clickableTargets.push({ mesh: hitSphere, id });
+  }
+
+  // --- 岛 01：听风田园（西北云巅 · 替父筑院的人） ---
+  const islTingfeng = new THREE.Group();
+  islTingfeng.position.set(-8.6, 2.1, -4.8);
+  islTingfeng.add(createFloatingPeak(4.1, 6.4, M.grass));
+  // 三层弧形水雾梯田
+  addMesh(islTingfeng, new THREE.CylinderGeometry(3.4, 3.6, 0.25, 10), M.terrace, -0.2, 0.14, 0.2);
+  addMesh(islTingfeng, new THREE.CylinderGeometry(2.5, 2.7, 0.26, 10), M.grass, -0.5, 0.38, -0.2);
+  // 听风三间茅顶木院（窗内透出温暖人间灯火）
+  addMesh(islTingfeng, new THREE.BoxGeometry(2.1, 1.05, 1.35), M.timberLt, -0.7, 1.02, -0.45);
+  addMesh(islTingfeng, new THREE.BoxGeometry(2.14, 0.65, 1.39), M.warmWin, -0.7, 1.02, -0.45);
+  addMesh(islTingfeng, new THREE.ConeGeometry(1.72, 0.78, 4), M.thatch, -0.7, 1.92, -0.45, 0, Math.PI * 0.25, 0);
+  // 敞开无锁矮竹篱 + 院前石桌与敬云海温酒碗
+  addMesh(islTingfeng, new THREE.BoxGeometry(2.8, 0.24, 0.08), M.bamboo, -0.7, 0.56, 0.75);
+  addMesh(islTingfeng, new THREE.CylinderGeometry(0.28, 0.24, 0.34, 8), M.stone, 0.65, 0.42, 0.48);
+  addMesh(islTingfeng, new THREE.SphereGeometry(0.08, 8, 8), M.lantern, 0.65, 0.65, 0.48, 0, 0, 0, false, false);
+  // 清泉石池 + 缓缓自转的古木水车 + 倾泻穿云飞瀑
+  addMesh(islTingfeng, new THREE.CylinderGeometry(1.05, 1.05, 0.14, 18), M.spiritWater, 1.45, 0.28, 0.65, 0, 0, 0, false, true);
+  const waterWheel = new THREE.Group();
+  addMesh(waterWheel, new THREE.TorusGeometry(0.55, 0.06, 6, 16), M.timber, 0, 0, 0);
+  for (let s = 0; s < 6; s++) {
+    const a = (s / 6) * Math.PI * 2;
+    addMesh(waterWheel, new THREE.BoxGeometry(1.12, 0.06, 0.16), M.timberLt, 0, 0, 0, 0, 0, a);
+  }
+  waterWheel.position.set(1.65, 0.72, 0.35);
+  waterWheel.rotation.y = 0.5;
+  islTingfeng.add(waterWheel);
+  // 穿云飞瀑垂入云海
+  const waterfall = addMesh(islTingfeng, new THREE.PlaneGeometry(0.72, 7.6), M.waterfall, 2.55, -3.5, 1.35, 0, 0.65, 0, false, false);
+  // 摇曳翠竹林 InstancedMesh（32 株）
+  const bamGeo = new THREE.CylinderGeometry(0.045, 0.055, 2.35, 5);
+  const bamInst = new THREE.InstancedMesh(bamGeo, M.bamboo, 32);
+  const bDum = new THREE.Object3D();
+  for (let i = 0; i < 32; i++) {
+    const ang = -Math.PI * 0.9 + (i / 32) * Math.PI * 0.95;
+    const rad = 1.9 + (i % 3) * 0.55;
+    bDum.position.set(Math.cos(ang) * rad - 0.5, 1.35, Math.sin(ang) * rad - 0.5);
+    bDum.rotation.set((Math.random() - 0.5) * 0.12, 0, (Math.random() - 0.5) * 0.12);
+    bDum.scale.set(1, 0.72 + (i % 4) * 0.14, 1);
+    bDum.updateMatrix();
+    bamInst.setMatrixAt(i, bDum.matrix);
+  }
+  islTingfeng.add(bamInst);
+  // 盛放古桃花树（6 株）
+  [[-2.5, 1.1], [-1.6, 1.8], [0.2, 2.1], [2.1, -1.2], [1.2, -2.1], [-2.2, -1.9]].forEach(([tx, tz], idx) => {
+    addMesh(islTingfeng, new THREE.CylinderGeometry(0.07, 0.11, 0.92, 6), M.timber, tx, 0.65, tz, 0.08, idx, -0.08);
+    addMesh(islTingfeng, new THREE.DodecahedronGeometry(0.56, 1), idx % 2 === 0 ? M.peach1 : M.peach2, tx, 1.28, tz);
+  });
+  const tfLight = new THREE.PointLight(0xffb85c, 4.4, 12, 1.5);
+  tfLight.position.set(-0.5, 2.1, 0.4);
+  islTingfeng.add(tfLight);
+  registerClickable(islTingfeng, 'tingfeng');
+  coreGroup.add(islTingfeng);
+
+  anims.push(t => {
+    islTingfeng.position.y = 2.1 + Math.sin(t * 0.85 + 0.6) * 0.18;
+    waterWheel.rotation.z = -t * 0.95;
+    waterfall.material.opacity = 0.44 + Math.sin(t * 3.2) * 0.12;
+  });
+
+  // --- 岛 02：星光小堡（东北绝巅 · 空了五十年的椅子） ---
+  const islXingguang = new THREE.Group();
+  islXingguang.position.set(8.4, 3.8, -5.2);
+  islXingguang.add(createFloatingPeak(4.0, 8.2, M.rockMid));
+  // 绝巅多层黑石重楼 + 飞挑阁檐 + 敞向银河观星殿
+  addMesh(islXingguang, new THREE.BoxGeometry(3.4, 1.4, 2.8), M.rockDark, 0, 0.7, 0);
+  addMesh(islXingguang, new THREE.BoxGeometry(3.46, 0.85, 2.86), M.warmWin, 0, 0.8, 0);
+  addMesh(islXingguang, new THREE.BoxGeometry(2.5, 1.6, 2.1), M.rockMid, -0.35, 2.15, -0.15);
+  addMesh(islXingguang, new THREE.BoxGeometry(2.55, 0.95, 2.15), M.warmWin, -0.35, 2.2, -0.15);
+  // 重檐黑瓦顶
+  addMesh(islXingguang, new THREE.ConeGeometry(2.35, 1.15, 4), M.tileDark, -0.35, 3.45, -0.15, 0, Math.PI * 0.25, 0);
+  // 东侧钟楼尖塔
+  addMesh(islXingguang, new THREE.BoxGeometry(1.15, 3.1, 1.15), M.rockDark, 1.45, 1.55, 0.45);
+  addMesh(islXingguang, new THREE.ConeGeometry(0.95, 1.4, 4), M.tileDark, 1.45, 3.78, 0.45, 0, Math.PI * 0.25, 0);
+  addMesh(islXingguang, new THREE.SphereGeometry(0.11, 8, 8), M.lantern, 1.45, 4.55, 0.45, 0, 0, 0, false, false);
+  // 观星露台上：那把空了五十年的发光守约素木椅 + 泥封老酒坛
+  addMesh(islXingguang, new THREE.BoxGeometry(1.9, 0.2, 1.5), M.stone, -1.65, 0.45, 1.25);
+  addMesh(islXingguang, new THREE.BoxGeometry(0.42, 0.42, 0.42), M.timberLt, -1.65, 0.76, 1.25);
+  addMesh(islXingguang, new THREE.BoxGeometry(0.42, 0.56, 0.08), M.timberLt, -1.65, 1.08, 1.05);
+  addMesh(islXingguang, new THREE.SphereGeometry(0.13, 8, 8), M.amber, -1.65, 1.38, 1.25, 0, 0, 0, false, false); // 守约长明灯
+  addMesh(islXingguang, new THREE.SphereGeometry(0.22, 10, 10), M.clayJar, -1.05, 0.72, 1.38);
+  // 堡顶三层交错旋转的古青铜浑天星环！
+  const astrolabe = new THREE.Group();
+  astrolabe.position.set(-0.35, 4.95, -0.15);
+  const ringA = addMesh(astrolabe, new THREE.TorusGeometry(1.45, 0.055, 8, 40), M.bronze, 0, 0, 0);
+  const ringB = addMesh(astrolabe, new THREE.TorusGeometry(1.08, 0.045, 8, 36), M.amber, 0, 0, 0, 0.8, 0.4, 0, false, false);
+  const ringC = addMesh(astrolabe, new THREE.TorusGeometry(0.72, 0.035, 8, 28), M.cyanGlow, 0, 0, 0, -0.5, 0.9, 0, false, false);
+  addMesh(astrolabe, new THREE.OctahedronGeometry(0.24, 0), M.amber, 0, 0, 0, 0, 0, 0, false, false);
+  islXingguang.add(astrolabe);
+  const xgLight = new THREE.PointLight(0xffc970, 5.0, 15, 1.45);
+  xgLight.position.set(-0.2, 4.2, 1.2);
+  islXingguang.add(xgLight);
+  registerClickable(islXingguang, 'xingguang');
+  coreGroup.add(islXingguang);
+
+  anims.push(t => {
+    islXingguang.position.y = 3.8 + Math.sin(t * 0.75 + 1.8) * 0.16;
+    ringA.rotation.y = t * 0.35;
+    ringA.rotation.x = Math.sin(t * 0.25) * 0.3;
+    ringB.rotation.x = t * 0.55;
+    ringB.rotation.z = t * 0.28;
+    ringC.rotation.y = -t * 0.72;
+  });
+
+  // --- 岛 03：守约酒庐（前景中左 · 深夜云崖古今同醉） ---
+  const islShouyue = new THREE.Group();
+  islShouyue.position.set(-2.8, 0.4, 7.6);
+  islShouyue.add(createFloatingPeak(3.9, 5.8, M.rockMid));
+  // 双层悬崖吊脚木酒楼（檐下暖琥珀灯笼排布）
+  addMesh(islShouyue, new THREE.BoxGeometry(3.2, 0.24, 2.5), M.timber, 0, 0.15, -0.2);
+  addMesh(islShouyue, new THREE.BoxGeometry(2.6, 1.35, 1.9), M.timberLt, -0.2, 0.92, -0.35);
+  addMesh(islShouyue, new THREE.BoxGeometry(2.64, 0.9, 1.94), M.warmWin, -0.2, 0.95, -0.35);
+  addMesh(islShouyue, new THREE.ConeGeometry(2.35, 0.85, 4), M.tileDark, -0.2, 1.98, -0.35, 0, Math.PI * 0.25, 0);
+  // 二层阁楼
+  addMesh(islShouyue, new THREE.BoxGeometry(1.75, 1.0, 1.35), M.timberLt, -0.2, 2.35, -0.35);
+  addMesh(islShouyue, new THREE.BoxGeometry(1.78, 0.65, 1.38), M.warmWin, -0.2, 2.35, -0.35);
+  addMesh(islShouyue, new THREE.ConeGeometry(1.75, 0.75, 4), M.tileDark, -0.2, 3.22, -0.35, 0, Math.PI * 0.25, 0);
+  // 檐角四盏红金大灯笼
+  [[-1.35, 1.55, 0.65], [0.95, 1.55, 0.65], [-1.05, 2.75, 0.42], [0.65, 2.75, 0.42]].forEach(([lx, ly, lz]) => {
+    addMesh(islShouyue, new THREE.SphereGeometry(0.13, 10, 10), M.lantern, lx, ly, lz, 0, 0, 0, false, false);
+  });
+  // 高挑无字素麻酒旗（随夜风微摆）
+  addMesh(islShouyue, new THREE.CylinderGeometry(0.04, 0.055, 3.6, 6), M.timber, 1.65, 1.8, -0.8);
+  const wineFlag = addMesh(islShouyue, new THREE.PlaneGeometry(0.65, 1.45), M.linen, 1.98, 2.85, -0.8);
+  // 露天悬崖石台：炭火篝火炉 + 古今三狂客围炉三木凳 + 朱泥酒坛阵
+  const fireMat = makeBeaconMat(0xff6b24, 3.0);
+  const fireCore = addMesh(islShouyue, new THREE.ConeGeometry(0.28, 0.52, 6), fireMat, 0.65, 0.42, 1.45, 0, 0, 0, false, false);
+  addMesh(islShouyue, new THREE.TorusGeometry(0.42, 0.08, 6, 14), M.stone, 0.65, 0.16, 1.45, Math.PI * 0.5, 0, 0);
+  for (let s = 0; s < 3; s++) {
+    const a = (s / 3) * Math.PI * 2 + 0.3;
+    addMesh(islShouyue, new THREE.CylinderGeometry(0.18, 0.2, 0.28, 8), M.timber, 0.65 + Math.cos(a) * 0.85, 0.22, 1.45 + Math.sin(a) * 0.85);
+  }
+  [[-1.65, 1.25], [-1.3, 1.55], [-1.75, 1.68]].forEach(([jx, jz]) => {
+    addMesh(islShouyue, new THREE.SphereGeometry(0.24, 10, 10), M.clayJar, jx, 0.3, jz);
+  });
+  const syLight = new THREE.PointLight(0xff9438, 5.2, 13, 1.45);
+  syLight.position.set(0.5, 1.6, 1.5);
+  islShouyue.add(syLight);
+  registerClickable(islShouyue, 'shouyue');
+  coreGroup.add(islShouyue);
+
+  anims.push(t => {
+    islShouyue.position.y = 0.4 + Math.sin(t * 0.9 + 3.1) * 0.15;
+    wineFlag.rotation.y = Math.sin(t * 2.2) * 0.22;
+    const flick = 2.4 + Math.sin(t * 7.5) * 0.6 + Math.cos(t * 11) * 0.35;
+    fireMat.emissiveIntensity = flick;
+    fireCore.scale.y = 0.88 + Math.sin(t * 8.2) * 0.16;
+    syLight.intensity = 4.6 + Math.sin(t * 6.5) * 0.7;
+  });
+
+  // --- 岛 04：云渡泊岸（东南深谷 · 幽蓝灵河与云索天车总港） ---
+  const islYundu = new THREE.Group();
+  islYundu.position.set(7.4, -1.5, 6.8);
+  islYundu.add(createFloatingPeak(4.1, 4.8, M.rockDark));
+  // 幽蓝发光灵河水面与呼吸波纹环
+  addMesh(islYundu, new THREE.CylinderGeometry(3.45, 3.3, 0.22, 24), M.spiritWater, 0, 0.08, 0.2, 0, 0, 0, false, true);
+  const riverPulseRing = addMesh(islYundu, new THREE.TorusGeometry(1.5, 0.04, 6, 28), M.cyanGlow, 0.4, 0.22, 0.6, Math.PI * 0.5, 0, 0, false, false);
+  // 分层青石古埠头 + 验物暖灯亭
+  addMesh(islYundu, new THREE.BoxGeometry(2.6, 0.55, 1.8), M.stone, -1.35, 0.35, -0.8);
+  addMesh(islYundu, new THREE.BoxGeometry(1.3, 1.1, 1.1), M.timberLt, -1.5, 1.15, -0.85);
+  addMesh(islYundu, new THREE.ConeGeometry(1.15, 0.65, 4), M.tileDark, -1.5, 2.0, -0.85, 0, Math.PI * 0.25, 0);
+  addMesh(islYundu, new THREE.SphereGeometry(0.11, 8, 8), M.lantern, -0.8, 1.48, -0.35, 0, 0, 0, false, false);
+  // 两叶暖灯乌篷风物小舟
+  const boats = [];
+  [[0.95, 0.95, 0.45], [1.75, -0.45, -0.35]].forEach(([bx, bz, rot]) => {
+    const b = new THREE.Group();
+    addMesh(b, new THREE.BoxGeometry(1.45, 0.22, 0.52), M.timber, 0, 0.1, 0);
+    addMesh(b, new THREE.CylinderGeometry(0.24, 0.24, 0.68, 8, 1, false, 0, Math.PI), M.thatch, -0.1, 0.24, 0, 0, 0, Math.PI * 0.5);
+    addMesh(b, new THREE.SphereGeometry(0.075, 8, 8), M.lantern, 0.62, 0.32, 0, 0, 0, 0, false, false);
+    b.position.set(bx, 0.2, bz);
+    b.rotation.y = rot;
+    islYundu.add(b);
+    boats.push(b);
+  });
+  // 绝壁木绞盘云索天车（升降架 + 动态往返运货的风物吊篮）
+  addMesh(islYundu, new THREE.BoxGeometry(0.22, 3.2, 0.22), M.timber, -1.9, 1.9, -1.4);
+  addMesh(islYundu, new THREE.BoxGeometry(0.22, 3.2, 0.22), M.timber, -0.8, 1.9, -1.4);
+  addMesh(islYundu, new THREE.BoxGeometry(1.6, 0.22, 0.3), M.timberLt, -1.35, 3.45, -1.4);
+  const ydLight = new THREE.PointLight(0x3ce8f0, 4.4, 13, 1.5);
+  ydLight.position.set(0.4, 1.8, 0.5);
+  islYundu.add(ydLight);
+  registerClickable(islYundu, 'yundu');
+  coreGroup.add(islYundu);
+
+  // 内环暖金连心云桥 + 港口往返运送风物的斜拉云索与发光吊篮
+  coreGroup.add(createGlowingBridge(new THREE.Vector3(-1.8, 0.6, -1.0), new THREE.Vector3(-6.2, 2.3, -3.5), 1.4, 0xffc864, false));
+  coreGroup.add(createGlowingBridge(new THREE.Vector3(1.8, 0.8, -1.0),  new THREE.Vector3(5.8, 3.9, -3.8),  1.8, 0xffd07a, false));
+  coreGroup.add(createGlowingBridge(new THREE.Vector3(-0.6, 0.3, 1.9),  new THREE.Vector3(-2.1, 0.7, 5.2),  0.9, 0xffae45, false));
+
+  // 云渡泊岸 → 守约酒庐的斜拉天车云索 + 匀速升降风物吊篮
+  const cableStart = new THREE.Vector3(6.0, 1.8, 5.5);
+  const cableEnd   = new THREE.Vector3(-0.6, 1.5, 6.8);
+  const cableCurve = new THREE.QuadraticBezierCurve3(cableStart, new THREE.Vector3(2.8, 1.1, 6.3), cableEnd);
+  addMesh(coreGroup, new THREE.TubeGeometry(cableCurve, 20, 0.035, 6, false), M.bronze, 0, 0, 0, 0, 0, 0, false, false);
+  const cargoBasket = new THREE.Group();
+  addMesh(cargoBasket, new THREE.BoxGeometry(0.42, 0.32, 0.42), M.timberLt, 0, -0.35, 0);
+  addMesh(cargoBasket, new THREE.SphereGeometry(0.11, 8, 8), M.lantern, 0, -0.1, 0, 0, 0, 0, false, false);
+  coreGroup.add(cargoBasket);
+
+  anims.push(t => {
+    islYundu.position.y = -1.5 + Math.sin(t * 0.8 + 4.4) * 0.14;
+    const s = 1 + Math.sin(t * 2.0) * 0.14;
+    riverPulseRing.scale.set(s, s, 1);
+    boats.forEach((b, i) => { b.position.y = 0.22 + Math.sin(t * 1.7 + i * 2) * 0.05; });
+    const u = 0.5 - 0.5 * Math.cos(t * 0.38);
+    cargoBasket.position.copy(cableCurve.getPoint(u));
+  });
+
+  // ==========================================================================
+  // 7. 构建【外环 · 虚位以待】5 座微光全息开放接口浮岛 + 实时「点亮实体化」引擎！
+  // ==========================================================================
+  const slotsGroup = new THREE.Group();
+  scene.add(slotsGroup);
+
+  const SLOT_DEFS = [
+    {
+      id: 'slot_cocreate',
+      code: 'SLOT-01 · 虚位以待',
+      litCode: 'SLOT-01 · 已点亮并网',
+      name: '未来共创领地',
+      litName: '未来共创领地（已点亮）',
+      sub: '导演/编剧独立拓疆槽 · 零剧情冲突',
+      pos: [17.4, 1.2, 1.8],
+      camPos: [25.8, 7.6, 10.6],
+      camTgt: [15.0, 1.4, 1.4],
+      tag: '外环开放接口 · 导演/团队共创槽',
+      storyName: '【空间扩岛接口】谁来都能独立开新篇',
+      body: '任何外部导演、AI 短剧团队或青年创作者，无需改动内环四座首盘岛的任何设定，只需在此认领一座空白浮岛，连上一座云桥，即可开启全新主角、全新风格（悬疑、喜剧、武侠、科幻皆可）的平行单元故事。',
+      quote: '「前一盘立住云海灵魂，后一百盘各写人间百态，互不拆台。」',
+      hook: '<strong>零冲突机制：</strong>独立坐标槽 + 云桥即插即用，仅保留「石环云门/酒庐信物」轻联动。',
+      style: 'pavilion'
+    },
+    {
+      id: 'slot_fengwu',
+      code: 'SLOT-02 · 虚位以待',
+      litCode: 'SLOT-02 · 风物已入驻',
+      name: '川黔风物入驻槽',
+      litName: '川黔风物茶瓷岛（已入驻）',
+      sub: '古茶/紫陶/非遗/山珍 · 一物一舟一岛牌',
+      pos: [3.6, -0.6, 17.4],
+      camPos: [10.8, 6.2, 26.8],
+      camTgt: [3.0, 0.2, 14.8],
+      tag: '外环开放接口 · 商业风物招商槽',
+      storyName: '【一物一舟一岛牌】把硬广变成景观资产',
+      body: '专为夜郎国酒矩阵、黔北高山古茶、古法紫泥陶艺、山野腊味与川黔非遗手作预留的生态入驻岛。风物从「云渡泊岸」乘舟入星、化作剧情情感信物登场，并在此永久点亮专属文化岛牌。',
+      quote: '「不拿产品追着观众喊口号，而是造一座让好风物自然生长的云上原乡。」',
+      hook: '<strong>商业价值：</strong>将内容制作从成本中心，直接升级为多品类联合共创招商平台。',
+      style: 'teahouse'
+    },
+    {
+      id: 'slot_dream',
+      code: 'SLOT-03 · 虚位以待',
+      litCode: 'SLOT-03 · 筑梦岛已亮灯',
+      name: '自由筑梦区',
+      litName: '云上筑梦营地（已点亮）',
+      sub: '文旅民宿/微醺营地/旅人共创岛',
+      pos: [-13.6, 0.9, 11.4],
+      camPos: [-22.5, 7.2, 19.8],
+      camTgt: [-11.5, 1.0, 9.6],
+      tag: '外环开放接口 · 文旅与自由筑梦槽',
+      storyName: '【虚实共生】认领一片云海建自己的院子',
+      body: '面向线下文旅目的地、隐奢民宿、城市微醺营地及每一位普通共创者开放的自由筑梦岛。未来线上沙盘点亮一座岛，线下就能在贵州赤水河谷或城市角落落地同款“守约酒庐”与“听风小院”。',
+      quote: '「屏幕里是云上理想国，走出去就是能喝一口温酒的真实人间。」',
+      hook: '<strong>延伸形态：</strong>支持文旅实景联动、会员共创冠名、城市快闪小酒馆授权。',
+      style: 'camp'
+    },
+    {
+      id: 'slot_cross',
+      code: 'SLOT-04 · 虚位以待',
+      litCode: 'SLOT-04 · 跨界岛已点亮',
+      name: '跨界次元领地',
+      litName: '跨界音画剧场（已点亮）',
+      sub: '音乐人/国潮/游戏/非遗快闪槽',
+      pos: [-17.2, 2.2, -4.6],
+      camPos: [-26.2, 8.6, 2.4],
+      camTgt: [-14.2, 2.2, -4.0],
+      tag: '外环开放接口 · 跨界艺术联动槽',
+      storyName: '【古今同频】音乐、国潮与异界灵感泊位',
+      body: '彻底挣脱古装历史束缚后，独立音乐人可以在云端开民谣与古琴共鸣专场，设计师可以办数字艺术展，游戏与国漫可以做限时跨界穿梭事件——风格百花齐放，光影依然一家。',
+      quote: '「只要浮于云海、心里有灯，古今万界皆是夜郎邻里。」',
+      hook: '<strong>美学软约束：</strong>只需满足“云海 + 暖琥珀灯火 + 真情无说教”三原色底座。',
+      style: 'stage'
+    },
+    {
+      id: 'slot_infinite',
+      code: 'SLOT-05 · 无限星轨',
+      litCode: 'SLOT-05 · 新奇峰已诞生',
+      name: '无限拓展星轨',
+      litName: '第 N 号共创奇峰（已点亮）',
+      sub: '第 6 / 10 / 100 座空岛持续生长…',
+      pos: [-1.4, 3.4, -17.6],
+      camPos: [5.5, 10.6, -27.2],
+      camTgt: [-1.2, 2.8, -14.5],
+      tag: '外环开放接口 · 无限生长星域',
+      storyName: '【永不完结的开放宇宙】留给未来的空白地图',
+      body: '今天我们只点亮了星图最中央的四座岛，外围还有整片浩瀚星轨留白。无论是一年后、三年后还是十年后加入的新伙伴，都能在夜郎星上拥有属于自己的第一盏灯。',
+      quote: '「最高的那把椅子永远空着，只留给下一位带着真心泊岸的人。」',
+      hook: '<strong>终极格局：</strong>从“一条短片”升维为“可持续经营十年以上的东方开放 IP 母宇宙”。',
+      style: 'tower'
+    }
+  ];
+
+  // 金色粒子爆发系统（点亮空岛时的惊艳视觉反馈）
+  const burstSystem = (() => {
+    const count = 260;
+    const geo = new THREE.BufferGeometry();
+    const pos = new Float32Array(count * 3);
+    const vel = new Float32Array(count * 3);
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const mat = new THREE.PointsMaterial({
+      color: 0xffd578,
+      size: 0.28,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const pts = new THREE.Points(geo, mat);
+    pts.visible = false;
+    scene.add(pts);
+
+    let active = false;
+    let elapsed = 0;
+    const dur = 1.35;
+
+    return {
+      fire(originVec) {
+        active = true;
+        elapsed = 0;
+        pts.visible = true;
+        const arr = geo.attributes.position.array;
+        for (let i = 0; i < count; i++) {
+          arr[i * 3] = originVec.x + (Math.random() - 0.5) * 1.6;
+          arr[i * 3 + 1] = originVec.y + (Math.random() - 0.5) * 1.2;
+          arr[i * 3 + 2] = originVec.z + (Math.random() - 0.5) * 1.6;
+          const a = Math.random() * Math.PI * 2;
+          const sp = 1.6 + Math.random() * 4.2;
+          vel[i * 3] = Math.cos(a) * sp;
+          vel[i * 3 + 1] = 1.5 + Math.random() * 4.8;
+          vel[i * 3 + 2] = Math.sin(a) * sp;
+        }
+        geo.attributes.position.needsUpdate = true;
+      },
+      update(dt) {
+        if (!active) return;
+        elapsed += dt;
+        const t = Math.min(elapsed / dur, 1);
+        mat.opacity = Math.sin(t * Math.PI) * 0.95;
+        const arr = geo.attributes.position.array;
+        for (let i = 0; i < count; i++) {
+          arr[i * 3] += vel[i * 3] * dt;
+          arr[i * 3 + 1] += vel[i * 3 + 1] * dt;
+          arr[i * 3 + 2] += vel[i * 3 + 2] * dt;
+          vel[i * 3 + 1] -= 3.8 * dt;
+        }
+        geo.attributes.position.needsUpdate = true;
+        if (t >= 1) {
+          active = false;
+          pts.visible = false;
+        }
+      }
+    };
+  })();
+
+  const slotStates = new Map();
+
+  SLOT_DEFS.forEach((def, idx) => {
+    const holder = new THREE.Group();
+    holder.position.set(...def.pos);
+
+    // 1) 未点亮态：半透明全息线框浮岛 + 旋转对接光环 + 悬浮棱晶
+    const holoGroup = new THREE.Group();
+    const wireMat = new THREE.MeshBasicMaterial({
+      color: 0x5ce1e6,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.42
+    });
+    const ghostFillMat = new THREE.MeshStandardMaterial({
+      color: 0x165e75,
+      emissive: new THREE.Color(0x1e8fa6),
+      emissiveIntensity: 0.65,
+      transparent: true,
+      opacity: 0.22,
+      roughness: 0.3
+    });
+    addMesh(holoGroup, new THREE.ConeGeometry(2.7, 4.4, 6), wireMat, 0, -2.2, 0, Math.PI, 0.3, 0, false, false);
+    addMesh(holoGroup, new THREE.CylinderGeometry(2.55, 2.7, 0.32, 8), ghostFillMat, 0, -0.08, 0, 0, 0, 0, false, false);
+    const dockRingOuter = addMesh(holoGroup, new THREE.TorusGeometry(2.95, 0.045, 6, 36), M.cyanGlow, 0, 0.14, 0, Math.PI * 0.5, 0, 0, false, false);
+    const dockRingInner = addMesh(holoGroup, new THREE.TorusGeometry(1.75, 0.032, 6, 28), M.cyanGlow, 0, 0.22, 0, Math.PI * 0.5, 0, 0, false, false);
+    // 悬浮微光“＋”开放插槽信标（一眼看懂虚位以待）
+    const beaconCrystal = new THREE.Group();
+    beaconCrystal.position.set(0, 1.55, 0);
+    addMesh(beaconCrystal, new THREE.BoxGeometry(0.95, 0.16, 0.16), M.cyanGlow, 0, 0, 0, 0, 0, 0, false, false);
+    addMesh(beaconCrystal, new THREE.BoxGeometry(0.16, 0.95, 0.16), M.cyanGlow, 0, 0, 0, 0, 0, 0, false, false);
+    addMesh(beaconCrystal, new THREE.OctahedronGeometry(0.24, 0), M.amber, 0, 0, 0, 0, 0, 0, false, false);
+    holoGroup.add(beaconCrystal);
+    holder.add(holoGroup);
+
+    // 2) 点亮实体态（初始隐藏，点击“模拟点亮”后优雅拔地而起！）
+    const solidGroup = new THREE.Group();
+    solidGroup.add(createFloatingPeak(3.1, 4.8, M.grass));
+    // 根据槽位风格生长不同的东方云上建筑
+    addMesh(solidGroup, new THREE.BoxGeometry(1.9, 1.0, 1.5), M.timberLt, 0, 0.6, 0);
+    addMesh(solidGroup, new THREE.BoxGeometry(1.94, 0.62, 1.54), M.warmWin, 0, 0.62, 0);
+    addMesh(solidGroup, new THREE.ConeGeometry(1.65, 0.85, 4), def.style === 'camp' ? M.thatch : M.tileDark, 0, 1.52, 0, 0, Math.PI * 0.25, 0);
+    // 环绕桃花/翠竹 + 暖琥珀灯笼
+    [[-1.6, 0.8], [1.5, -0.9], [1.2, 1.1]].forEach(([tx, tz], k) => {
+      addMesh(solidGroup, new THREE.CylinderGeometry(0.06, 0.09, 0.8, 5), M.timber, tx, 0.45, tz);
+      addMesh(solidGroup, new THREE.DodecahedronGeometry(0.45, 0), k % 2 === 0 ? M.peach1 : M.bamboo, tx, 1.0, tz);
+    });
+    addMesh(solidGroup, new THREE.SphereGeometry(0.14, 8, 8), M.lantern, 0, 2.08, 0, 0, 0, 0, false, false);
+    const sLight = new THREE.PointLight(0xffba55, 4.2, 12, 1.5);
+    sLight.position.set(0, 1.8, 0.6);
+    solidGroup.add(sLight);
+    solidGroup.visible = false;
+    solidGroup.scale.setScalar(0.01);
+    holder.add(solidGroup);
+
+    // 虚线星轨连接弧（指向原点方向）
+    const pSlot = new THREE.Vector3(...def.pos);
+    const dirToCenter = pSlot.clone().normalize().multiplyScalar(-1);
+    const pInner = dirToCenter.clone().multiplyScalar(-3.2).add(new THREE.Vector3(0, 0.8, 0));
+    const pOuterEdge = pSlot.clone().add(dirToCenter.clone().multiplyScalar(3.1));
+    const dashedArc = createGlowingBridge(pInner, pOuterEdge, 2.2, 0x5ce1e6, true);
+    slotsGroup.add(dashedArc);
+
+    const solidBridge = createGlowingBridge(pInner, pOuterEdge, 2.2, 0xffca6b, false);
+    solidBridge.visible = false;
+    slotsGroup.add(solidBridge);
+
+    registerClickable(holder, def.id);
+    slotsGroup.add(holder);
+
+    const state = {
+      def,
+      holder,
+      holoGroup,
+      solidGroup,
+      dashedArc,
+      solidBridge,
+      lit: false,
+      growT: 0
+    };
+    slotStates.set(def.id, state);
+
+    anims.push((t, dt) => {
+      holder.position.y = def.pos[1] + Math.sin(t * 0.72 + idx * 1.3) * 0.22;
+      if (!state.lit) {
+        dockRingOuter.rotation.z = t * 0.35;
+        dockRingInner.rotation.z = -t * 0.55;
+        beaconCrystal.rotation.y = t * 1.1;
+        beaconCrystal.position.y = 1.45 + Math.sin(t * 2.1 + idx) * 0.18;
+      } else if (state.growT < 1) {
+        state.growT = Math.min(1, state.growT + dt * 1.35);
+        const easeOutBack = 1 + 2.1 * Math.pow(state.growT - 1, 3) + 1.1 * Math.pow(state.growT - 1, 2);
+        solidGroup.scale.setScalar(Math.max(0.01, easeOutBack));
+      }
+    });
+  });
+
+  // ==========================================================================
+  // 8. 岛屿与故事元数据总表（点击任意岛即飞渡 + 展开戳泪故事/接口卡）
+  // ==========================================================================
+  const TARGETS = {
+    overview: {
+      isSlot: false,
+      camPos: [OVERVIEW_POS.x, OVERVIEW_POS.y, OVERVIEW_POS.z],
+      camTgt: [OVERVIEW_TGT.x, OVERVIEW_TGT.y, OVERVIEW_TGT.z],
+      autoRotate: true
+    },
+    tingfeng: {
+      isSlot: false,
+      code: '首盘已开 · 01',
+      name: '听风田园',
+      sub: '《替父筑院的人》· 现代治愈',
+      pos: [-8.6, 4.1, -4.8],
+      camPos: [-15.8, 7.8, 3.6],
+      camTgt: [-8.2, 2.5, -4.4],
+      tag: '首盘已开 · 现代现实 × 东方田园治愈',
+      storyName: '《替父筑院的人》',
+      body: '36 岁在大厂耗尽心力、刚送走父亲的现代建筑师陈野，揣着父亲病床前画在烟盒背面的半张草图——“老了回云上盖三间木屋听竹风”。连续加班第七夜的暴雨里，他误入云外荒台，丢开钢尺亲手砍竹筑起小院。落成夜竹门无风自开，灶头温着一碗粗陶酒，月光把竹影晃成当年背他走山路的背影。',
+      quote: '「爸，这儿风挺大，但屋顶不漏雨了。」',
+      hook: '<strong>风物信物：</strong>敬云海的第一碗温酒 / 高山云茶 / 素陶手作。<br/><strong>续接接口：</strong>院外半条未砌完的青石路与长明灯 → 无缝承接都市疗愈、古茶山珍与隐奢民宿支线。'
+    },
+    xingguang: {
+      isSlot: false,
+      code: '首盘已开 · 02',
+      name: '星光小堡',
+      sub: '《空了五十年的椅子》· 半生守约',
+      pos: [8.4, 8.6, -5.2],
+      camPos: [16.8, 10.6, 4.2],
+      camTgt: [8.0, 5.2, -4.8],
+      tag: '首盘已开 · 轻奇幻浪漫 × 跨越半生深情',
+      storyName: '《空了五十年的椅子》',
+      body: '老匠人陆守星在绝巅小堡独守五十年，只因离别前一句“只要青铜星环还转、琥珀灯还亮，就在云海最高处喝这坛合卺酒”。他亲手拆掉挡风的北面石墙直面银河。流星雨夜，背着旧水壶的女孩踏桥登顶——她是故人的孙女，替临终含笑的奶奶，把捂了半辈子的半枚铜扣放回磨出包浆的空木椅。',
+      quote: '「灯没灭过。你奶奶没失约，我也没白等。」',
+      hook: '<strong>风物信物：</strong>埋藏五十年的泥封年份母酒 / 守约铜扣。<br/><strong>续接接口：</strong>堡顶青铜星环每转一圈即投射新岛坐标 → 承接年份藏品酒、跨代史诗与奇幻支线。'
+    },
+    shouyue: {
+      isSlot: false,
+      code: '首盘已开 · 03',
+      name: '守约酒庐',
+      sub: '《深夜云崖，古今同醉》· 狂客重逢',
+      pos: [-2.8, 4.2, 7.6],
+      camPos: [-9.2, 5.8, 16.5],
+      camTgt: [-2.6, 1.4, 7.2],
+      tag: '首盘已开 · 跨时空群像 × 江湖极致烟火',
+      storyName: '《深夜云崖，古今同醉》',
+      body: '凌晨两点打烊前，悬崖酒庐挤进三个不同时代的失意人：被合伙人踢出局的现代创业老哥、落榜淋雨的盛唐狂客、带伤怀抱孤本的民国画痴。炭火腊肉滋滋作响、一坛无字糙泥老酒分进三只粗碗，隔阂骤然融化——原来一千年过去，人类深夜流下的泪与天亮前咬牙再起的骨气，从没变过。',
+      quote: '「千年灯火换了无数张脸，唯有深夜这碗滚烫，从没凉过。」',
+      hook: '<strong>风物信物：</strong>无字素泥碗原浆 / 悬崖炭火黔味下酒菜。<br/><strong>续接接口：</strong>酒庐木梁可无限挂“无名信物牌” → 全宇宙最适配单元剧、KOL客串与线下酒馆联名。'
+    },
+    yundu: {
+      isSlot: false,
+      code: '首盘已开 · 04',
+      name: '云渡泊岸',
+      sub: '《渡河不问名》· 百业风物总港',
+      pos: [7.4, 2.2, 6.8],
+      camPos: [15.4, 4.8, 15.2],
+      camTgt: [7.0, -0.3, 6.4],
+      tag: '首盘已开 · 东方超现实 × 匠心风物摆渡',
+      storyName: '《渡河不问名》',
+      body: '幽蓝发光灵河尽头，摆渡人老舟二十年只渡被现实世界嫌弃“太慢、太笨、不挣快钱”的守艺人。老窑工抱着自然裂釉的素泥碗在码头失神，老舟不劝一句，只把碗放进绝壁云索木吊篮摇上云端；素碗接住山泉那刻，水面清晰折射出整座夜郎星的万家暖灯。',
+      quote: '「慢一点没关系，真东西总会靠岸。」',
+      hook: '<strong>风物信物：</strong>柴窑紫泥碗 / 深山古树茶 / 慢酿土酒。<br/><strong>续接接口：</strong>全宇宙唯一法定商业与共创入驻总港，一物一舟一岛牌零违和登星。'
+    }
+  };
+
+  SLOT_DEFS.forEach(d => {
+    TARGETS[d.id] = {
+      isSlot: true,
+      code: d.code,
+      name: d.name,
+      sub: d.sub,
+      pos: [d.pos[0], d.pos[1] + 2.4, d.pos[2]],
+      camPos: d.camPos,
+      camTgt: d.camTgt,
+      tag: d.tag,
+      storyName: d.storyName,
+      body: d.body,
+      quote: d.quote,
+      hook: d.hook
+    };
+  });
+
+  // ==========================================================================
+  // 9. 相机平滑三次缓动飞渡、模式滤镜、射线点击与 3D 折线引线标签引擎
+  // ==========================================================================
+  let currentMode = 'all'; // 'all' | 'core' | 'slots'
+  let currentTargetId = 'overview';
+  let userAutoRotate = true;
+  let showLabels = true;
+
+  const camTween = {
+    active: false,
+    startMs: 0,
+    durationMs: 950,
+    fromPos: new THREE.Vector3(),
+    toPos: new THREE.Vector3(),
+    fromTgt: new THREE.Vector3(),
+    toTgt: new THREE.Vector3(),
+    endAutoRotate: true
+  };
+
+  function easeInOutCubic(x) {
+    return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(el._timer);
+    el._timer = setTimeout(() => el.classList.remove('show'), 2800);
+  }
+
+  function openDrawer(id) {
+    const info = TARGETS[id];
+    const drawer = document.getElementById('story-drawer');
+    if (!info || id === 'overview') {
+      drawer.classList.remove('open');
+      return;
+    }
+    const st = slotStates.get(id);
+    const isUnlitSlot = info.isSlot && st && !st.lit;
+    drawer.classList.toggle('is-slot', info.isSlot && !(st && st.lit));
+    document.getElementById('d-tag').textContent = (st && st.lit) ? '已点亮演示 · 第三方零冲突并网成功' : info.tag;
+    document.getElementById('d-title').textContent = (st && st.lit) ? st.def.litName : info.name;
+    document.getElementById('d-story').textContent = info.storyName;
+    document.getElementById('d-body').textContent = info.body;
+    document.getElementById('d-quote').textContent = info.quote;
+    document.getElementById('d-hook').innerHTML = info.hook;
+
+    const actRow = document.getElementById('d-actions');
+    actRow.style.display = isUnlitSlot ? 'flex' : 'none';
+    const actBtn = document.getElementById('d-ignite-this');
+    actBtn.dataset.slotId = id;
+
+    drawer.classList.add('open');
+  }
+
+  function flyToTarget(id, openCard = true) {
+    const t = TARGETS[id] || TARGETS.overview;
+    currentTargetId = id;
+
+    document.querySelectorAll('.cam-btn').forEach(b => b.classList.toggle('active', b.dataset.target === id));
+    document.querySelectorAll('.m-pill').forEach(b => b.classList.toggle('active', b.dataset.target === id));
+
+    camTween.active = true;
+    camTween.startMs = performance.now();
+    camTween.durationMs = 950;
+    camTween.fromPos.copy(camera.position);
+    camTween.toPos.set(...t.camPos);
+    camTween.fromTgt.copy(controls.target);
+    camTween.toTgt.set(...t.camTgt);
+    camTween.endAutoRotate = !!t.autoRotate;
+    controls.autoRotate = false;
+
+    if (openCard) openDrawer(id);
+  }
+
+  // 柔和古琴清磬提示音（Web Audio 合成，点亮空岛瞬间响起）
+  let chimeCtx = null;
+  function playChime() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!chimeCtx) chimeCtx = new AC();
+      if (chimeCtx.state === 'suspended') chimeCtx.resume();
+      const now = chimeCtx.currentTime;
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+        const osc = chimeCtx.createOscillator();
+        const gain = chimeCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.075);
+        gain.gain.setValueAtTime(0.0001, now + idx * 0.075);
+        gain.gain.exponentialRampToValueAtTime(0.065 / (idx + 1), now + idx * 0.075 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.075 + 1.35);
+        osc.connect(gain);
+        gain.connect(chimeCtx.destination);
+        osc.start(now + idx * 0.075);
+        osc.stop(now + idx * 0.075 + 1.4);
+      });
+    } catch (_) {}
+  }
+
+  function updateSlotCounters() {
+    let litCount = 0;
+    slotStates.forEach(s => { if (s.lit) litCount++; });
+    const remain = SLOT_DEFS.length - litCount;
+    const elLit = document.getElementById('stat-lit');
+    const elSlots = document.getElementById('stat-slots');
+    if (elLit) elLit.textContent = `${4 + litCount} 座 ${litCount > 0 ? `(含新入驻+${litCount})` : '(首盘立魂)'}`;
+    if (elSlots) elSlots.textContent = `${remain} 槽 (可持续拓展)`;
+    document.getElementById('btn-reset-slots').classList.toggle('visible', litCount > 0);
+  }
+
+  function igniteSlot(slotId) {
+    let state = slotId ? slotStates.get(slotId) : null;
+    if (!state || state.lit) {
+      // 自动寻找下一座未点亮的虚位空岛
+      for (const s of slotStates.values()) {
+        if (!s.lit) { state = s; break; }
+      }
+    }
+    if (!state) {
+      showToast('全部 5 座示例空岛均已点亮！可点击重置反复演示');
+      resetAllSlots();
+      return;
+    }
+
+    state.lit = true;
+    state.growT = 0;
+    state.holoGroup.visible = false;
+    state.solidGroup.visible = true;
+    state.dashedArc.visible = false;
+    state.solidBridge.visible = true;
+
+    burstSystem.fire(new THREE.Vector3(...state.def.pos));
+    playChime();
+    updateSlotCounters();
+    rebuildPoiDOM();
+    flyToTarget(state.def.id, true);
+    showToast(`✨ 已零冲突点亮【${state.def.name}】并自动连桥并入主宇宙！`);
+  }
+
+  function resetAllSlots() {
+    slotStates.forEach(s => {
+      s.lit = false;
+      s.growT = 0;
+      s.holoGroup.visible = true;
+      s.solidGroup.visible = false;
+      s.solidGroup.scale.setScalar(0.01);
+      s.dashedArc.visible = true;
+      s.solidBridge.visible = false;
+    });
+    updateSlotCounters();
+    rebuildPoiDOM();
+    flyToTarget('overview', false);
+    document.getElementById('story-drawer').classList.remove('open');
+    showToast('已重置外环 5 座空岛为【虚位以待】状态');
+  }
+
+  // --- 3D 折线引线标签引擎（智能左右展开 + 防重叠 + 微信窄屏精简） ---
+  const svgEl = document.getElementById('leader-svg');
+  const labelsLayer = document.getElementById('labels-layer');
+  let activePoiItems = [];
+
+  function rebuildPoiDOM() {
+    svgEl.innerHTML = '';
+    labelsLayer.innerHTML = '';
+    activePoiItems = [];
+    if (!showLabels) return;
+
+    const poiIds = [];
+    if (currentMode === 'all' || currentMode === 'core') {
+      poiIds.push('tingfeng', 'xingguang', 'shouyue', 'yundu');
+    }
+    if (currentMode === 'all' || currentMode === 'slots') {
+      const mobileNow = window.innerWidth <= 860;
+      const slotList = (mobileNow && currentMode === 'all')
+        ? ['slot_cocreate', 'slot_fengwu', 'slot_dream']
+        : SLOT_DEFS.map(d => d.id);
+      poiIds.push(...slotList);
+    }
+
+    const ns = 'http://www.w3.org/2000/svg';
+    poiIds.forEach(id => {
+      const info = TARGETS[id];
+      const st = slotStates.get(id);
+      const isLitSlot = !!(st && st.lit);
+      const accent = (info.isSlot && !isLitSlot) ? '#5ce1e6' : '#f0b354';
+
+      const dot = document.createElementNS(ns, 'circle');
+      dot.setAttribute('r', '3.2');
+      dot.setAttribute('fill', accent);
+      svgEl.appendChild(dot);
+
+      const ring = document.createElementNS(ns, 'circle');
+      ring.setAttribute('r', '6.5');
+      ring.setAttribute('fill', 'none');
+      ring.setAttribute('stroke', accent);
+      ring.setAttribute('stroke-opacity', '0.45');
+      ring.setAttribute('stroke-width', '1');
+      svgEl.appendChild(ring);
+
+      const poly = document.createElementNS(ns, 'polyline');
+      poly.setAttribute('fill', 'none');
+      poly.setAttribute('stroke', accent);
+      poly.setAttribute('stroke-opacity', '0.72');
+      poly.setAttribute('stroke-width', '1.15');
+      if (info.isSlot && !isLitSlot) poly.setAttribute('stroke-dasharray', '4 3');
+      svgEl.appendChild(poly);
+
+      const div = document.createElement('div');
+      div.className = 'poi-label' + (info.isSlot ? ' slot' : '') + (isLitSlot ? ' lit' : '');
+      const showCode = isLitSlot ? st.def.litCode : info.code;
+      const showName = isLitSlot ? st.def.litName : info.name;
+      div.innerHTML = `<span class="poi-code"><i class="poi-badge-dot"></i>${showCode}</span><span class="poi-name">${showName}</span><span class="poi-sub">${info.sub}</span>`;
+      div.addEventListener('click', e => {
+        e.stopPropagation();
+        flyToTarget(id, true);
+      });
+      labelsLayer.appendChild(div);
+
+      activePoiItems.push({
+        id,
+        worldVec: new THREE.Vector3(...info.pos),
+        dot,
+        ring,
+        poly,
+        div
+      });
+    });
+  }
+
+  const projVec = new THREE.Vector3();
+  function updatePoiProjections() {
+    if (!showLabels || activePoiItems.length === 0) return;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const cx = w * 0.5;
+    const mobileNow = w <= 860;
+    const topSafe = mobileNow ? 64 : 88;
+    const botSafe = mobileNow ? 124 : 74;
+    const rightReserve = mobileNow ? 10 : 204;
+
+    const leftBucket = [];
+    const rightBucket = [];
+
+    activePoiItems.forEach(item => {
+      projVec.copy(item.worldVec).project(camera);
+      const inFront = projVec.z > 0 && projVec.z < 0.996;
+      const sx = (projVec.x * 0.5 + 0.5) * w;
+      const sy = (-projVec.y * 0.5 + 0.5) * h;
+      const visible = inFront && sx > 10 && sx < w - 10 && sy > 32 && sy < h - 32;
+
+      if (!visible) {
+        item.div.style.opacity = '0';
+        item.div.style.pointerEvents = 'none';
+        item.dot.setAttribute('visibility', 'hidden');
+        item.ring.setAttribute('visibility', 'hidden');
+        item.poly.setAttribute('visibility', 'hidden');
+        return;
+      }
+
+      const boxW = item.div.offsetWidth || (mobileNow ? 104 : 184);
+      const boxH = item.div.offsetHeight || (mobileNow ? 34 : 56);
+      item.boxW = boxW;
+      item.boxH = boxH;
+      item.sx = sx;
+      item.sy = sy;
+
+      let goRight = sx >= cx;
+      if (!goRight && sx - 32 - boxW < 10) goRight = true;
+      if (goRight && sx + 32 + boxW > w - rightReserve) goRight = false;
+
+      item.goRight = goRight;
+      let targetY = sy - (mobileNow ? 14 : 18);
+      if (!mobileNow) {
+        // 严格避开左上简介面板 (360x240) 与右上遥测面板 (300x310)
+        if (!goRight && sx < 410 && targetY < 268) targetY = 268;
+        if (goRight && sx > w - 380 && targetY < 328) targetY = 328;
+      }
+      item.labelY = THREE.MathUtils.clamp(targetY, topSafe, h - botSafe);
+      (goRight ? rightBucket : leftBucket).push(item);
+    });
+
+    // 双向防重叠排斥：先按实际标签高度向下推，若压底再逆向回推，保证同侧 0% 遮挡！
+    const resolveSide = (bucket, sideTopLimit) => {
+      if (bucket.length <= 1) return;
+      bucket.sort((a, b) => a.labelY - b.labelY);
+      const pad = mobileNow ? 8 : 10;
+      const minTop = Math.max(topSafe, sideTopLimit);
+      const maxBot = h - botSafe;
+
+      if (bucket[0].labelY < minTop) bucket[0].labelY = minTop;
+      for (let i = 1; i < bucket.length; i++) {
+        const need = (bucket[i - 1].boxH + bucket[i].boxH) * 0.5 + pad;
+        if (bucket[i].labelY - bucket[i - 1].labelY < need) {
+          bucket[i].labelY = bucket[i - 1].labelY + need;
+        }
+      }
+      // 如果最底端超出安全下界，整体平滑向上逆推
+      const last = bucket[bucket.length - 1];
+      if (last.labelY > maxBot) {
+        last.labelY = maxBot;
+        for (let i = bucket.length - 2; i >= 0; i--) {
+          const need = (bucket[i].boxH + bucket[i + 1].boxH) * 0.5 + pad;
+          if (bucket[i + 1].labelY - bucket[i].labelY < need) {
+            bucket[i].labelY = Math.max(topSafe, bucket[i + 1].labelY - need);
+          }
+        }
+      }
+    };
+    resolveSide(leftBucket, mobileNow ? topSafe : 258);
+    resolveSide(rightBucket, mobileNow ? topSafe : 318);
+
+    [...leftBucket, ...rightBucket].forEach(item => {
+      const dir = item.goRight ? 1 : -1;
+      const kneeY = THREE.MathUtils.clamp(item.labelY, topSafe, h - botSafe);
+      let kneeX = item.sx + dir * (mobileNow ? 12 : 20);
+      let endX = kneeX + dir * (mobileNow ? 8 : 18);
+
+      if (item.goRight) {
+        const maxR = mobileNow ? (w - 8) : ((kneeY > h * 0.28 && kneeY < h * 0.80) ? (w - rightReserve) : (w - 22));
+        if (endX + item.boxW + 4 > maxR) {
+          endX = Math.max(item.sx + 6, maxR - item.boxW - 4);
+          kneeX = (item.sx + endX) * 0.5;
+        }
+      } else {
+        if (endX - item.boxW - 4 < 10) {
+          endX = Math.min(item.sx - 6, item.boxW + 14);
+          kneeX = (item.sx + endX) * 0.5;
+        }
+      }
+
+      item.dot.setAttribute('visibility', 'visible');
+      item.ring.setAttribute('visibility', 'visible');
+      item.poly.setAttribute('visibility', 'visible');
+      item.dot.setAttribute('cx', item.sx.toFixed(1));
+      item.dot.setAttribute('cy', item.sy.toFixed(1));
+      item.ring.setAttribute('cx', item.sx.toFixed(1));
+      item.ring.setAttribute('cy', item.sy.toFixed(1));
+      item.poly.setAttribute('points', `${item.sx.toFixed(1)},${item.sy.toFixed(1)} ${kneeX.toFixed(1)},${kneeY.toFixed(1)} ${endX.toFixed(1)},${kneeY.toFixed(1)}`);
+
+      item.div.style.opacity = '1';
+      item.div.style.pointerEvents = 'auto';
+      item.div.style.top = `${kneeY.toFixed(1)}px`;
+      if (item.goRight) {
+        item.div.style.left = `${(endX + 3).toFixed(1)}px`;
+        item.div.style.transform = 'translate(0, -50%)';
+      } else {
+        item.div.style.left = `${(endX - 3).toFixed(1)}px`;
+        item.div.style.transform = 'translate(-100%, -50%)';
+      }
+    });
+  }
+
+  // --- 3D 实体点击拾取（拖拽不误触） ---
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  let downX = 0, downY = 0;
+
+  renderer.domElement.addEventListener('pointerdown', e => {
+    downX = e.clientX;
+    downY = e.clientY;
+    tryAutoStartMusic();
+  });
+
+  renderer.domElement.addEventListener('pointerup', e => {
+    if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return;
+    pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+    pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+    const hits = raycaster.intersectObjects(clickableTargets.map(c => c.mesh), false);
+    if (hits.length > 0) {
+      const found = clickableTargets.find(c => c.mesh === hits[0].object);
+      if (found) flyToTarget(found.id, true);
+    }
+  });
+
+  // ==========================================================================
+  // 10. 原创温暖木吉他 × 古琴双曲播放器（WeixinJSBridge 自动淡入 + 防拦截）
+  // ==========================================================================
+  const TRACKS = [
+    { name: '木吉他 × 古琴合鸣', short: '吉他·古琴', src: './audio/yelang_guitar_guqin.mp3' },
+    { name: '梦外之境 · 七弦古琴', short: '古琴净享', src: './audio/yelang_guqin_pure.mp3' }
+  ];
+  let trackIdx = 0;
+  let musicPlaying = false;
+  let userManuallyPaused = false;
+  let autoTried = false;
+
+  const audioEl = document.getElementById('bgm-audio');
+  const musicCard = document.getElementById('music-card');
+  const musicTitleEl = document.getElementById('music-track-name');
+  const musicStatusEl = document.getElementById('music-status');
+  audioEl.src = TRACKS[0].src;
+  audioEl.volume = 0;
+
+  function fadeVolumeTo(targetVol, durationMs = 1400) {
+    const startVol = audioEl.volume;
+    const start = performance.now();
+    function step(now) {
+      const p = Math.min((now - start) / durationMs, 1);
+      audioEl.volume = THREE.MathUtils.clamp(startVol + (targetVol - startVol) * p, 0, 1);
+      if (p < 1 && !audioEl.paused) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  function updateMusicUI() {
+    musicCard.classList.toggle('playing', musicPlaying);
+    musicTitleEl.textContent = TRACKS[trackIdx].name;
+    musicCard.setAttribute('data-short', musicPlaying ? TRACKS[trackIdx].short : '开原声');
+    musicStatusEl.textContent = musicPlaying ? '原创纯器乐播放中 · 点击静音' : '轻触开启原创温暖原声';
+  }
+
+  function startMusic() {
+    const p = audioEl.play();
+    if (p && typeof p.then === 'function') {
+      p.then(() => {
+        musicPlaying = true;
+        fadeVolumeTo(0.56, 1500);
+        updateMusicUI();
+      }).catch(() => {
+        musicPlaying = false;
+        updateMusicUI();
+      });
+    }
+  }
+
+  function tryAutoStartMusic() {
+    if (autoTried || userManuallyPaused || musicPlaying) return;
+    autoTried = true;
+    startMusic();
+  }
+
+  // 微信内置浏览器自动播放唤醒
+  document.addEventListener('WeixinJSBridgeReady', () => {
+    if (!userManuallyPaused) startMusic();
+  }, false);
+
+  document.getElementById('music-toggle').addEventListener('click', () => {
+    if (musicPlaying) {
+      userManuallyPaused = true;
+      audioEl.pause();
+      musicPlaying = false;
+      updateMusicUI();
+    } else {
+      userManuallyPaused = false;
+      startMusic();
+    }
+  });
+
+  document.getElementById('music-switch').addEventListener('click', e => {
+    e.stopPropagation();
+    trackIdx = (trackIdx + 1) % TRACKS.length;
+    audioEl.src = TRACKS[trackIdx].src;
+    audioEl.volume = 0;
+    userManuallyPaused = false;
+    startMusic();
+    showToast(`🎵 已切换原声：《${TRACKS[trackIdx].name}》`);
+  });
+
+  // ==========================================================================
+  // 11. 界面交互事件绑定
+  // ==========================================================================
+  function setViewMode(mode) {
+    currentMode = mode;
+    document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+    if (mode === 'core') {
+      camTween.active = true;
+      camTween.startMs = performance.now();
+      camTween.durationMs = 880;
+      camTween.fromPos.copy(camera.position);
+      camTween.toPos.set(14.5, 13.5, 19.5);
+      camTween.fromTgt.copy(controls.target);
+      camTween.toTgt.set(0, 1.0, 0.5);
+      camTween.endAutoRotate = true;
+      controls.autoRotate = false;
+    } else if (mode === 'slots') {
+      camTween.active = true;
+      camTween.startMs = performance.now();
+      camTween.durationMs = 880;
+      camTween.fromPos.copy(camera.position);
+      camTween.toPos.set(28.5, 27.0, 34.0);
+      camTween.fromTgt.copy(controls.target);
+      camTween.toTgt.set(0, 0.2, 0);
+      camTween.endAutoRotate = true;
+      controls.autoRotate = false;
+    } else {
+      flyToTarget('overview', false);
+    }
+    rebuildPoiDOM();
+  }
+
+  document.querySelectorAll('.mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => { tryAutoStartMusic(); setViewMode(btn.dataset.mode); });
+  });
+
+  document.querySelectorAll('.cam-btn, .m-pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      tryAutoStartMusic();
+      flyToTarget(btn.dataset.target, btn.dataset.target !== 'overview');
+    });
+  });
+
+  document.getElementById('btn-ignite-demo').addEventListener('click', () => { tryAutoStartMusic(); igniteSlot(); });
+  document.getElementById('m-btn-ignite').addEventListener('click', () => { tryAutoStartMusic(); igniteSlot(); });
+  document.getElementById('d-ignite-this').addEventListener('click', e => {
+    tryAutoStartMusic();
+    igniteSlot(e.currentTarget.dataset.slotId);
+  });
+  document.getElementById('btn-reset-slots').addEventListener('click', resetAllSlots);
+
+  document.getElementById('d-close').addEventListener('click', () => {
+    document.getElementById('story-drawer').classList.remove('open');
+  });
+
+  const briefModal = document.getElementById('brief-modal');
+  document.getElementById('btn-open-brief').addEventListener('click', () => briefModal.classList.add('open'));
+  document.getElementById('m-btn-brief').addEventListener('click', () => briefModal.classList.add('open'));
+  document.getElementById('brief-close').addEventListener('click', () => briefModal.classList.remove('open'));
+  briefModal.addEventListener('click', e => { if (e.target === briefModal) briefModal.classList.remove('open'); });
+
+  const btnAuto = document.getElementById('btn-autorotate');
+  btnAuto.addEventListener('click', () => {
+    userAutoRotate = !userAutoRotate;
+    btnAuto.classList.toggle('on', userAutoRotate);
+    btnAuto.textContent = `自动环绕: ${userAutoRotate ? '开' : '关'}`;
+    controls.autoRotate = userAutoRotate && currentTargetId === 'overview';
+  });
+
+  const btnLabels = document.getElementById('btn-labels');
+  btnLabels.addEventListener('click', () => {
+    showLabels = !showLabels;
+    btnLabels.classList.toggle('on', showLabels);
+    btnLabels.textContent = `3D标签: ${showLabels ? '开' : '关'}`;
+    rebuildPoiDOM();
+  });
+
+  window.addEventListener('resize', () => {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+    if (composer) {
+      composer.setSize(w, h);
+      if (bloomPass) bloomPass.resolution.set(w, h);
+    }
+    rebuildPoiDOM();
+  });
+
+  // ==========================================================================
+  // 12. 启动初始化与高帧率渲染主循环
+  // ==========================================================================
+  updateMusicUI();
+  updateSlotCounters();
+  rebuildPoiDOM();
+
+  requestAnimationFrame(() => {
+    const mask = document.getElementById('boot-mask');
+    if (mask) mask.classList.add('hidden');
+  });
+
+  const clock = new THREE.Clock();
+  function animate() {
+    requestAnimationFrame(animate);
+    const dt = Math.min(clock.getDelta(), 0.2);
+    const elapsed = clock.elapsedTime;
+
+    if (camTween.active) {
+      const t = Math.min((performance.now() - camTween.startMs) / camTween.durationMs, 1);
+      const k = easeInOutCubic(t);
+      camera.position.lerpVectors(camTween.fromPos, camTween.toPos, k);
+      controls.target.lerpVectors(camTween.fromTgt, camTween.toTgt, k);
+      if (t >= 1) {
+        camTween.active = false;
+        controls.autoRotate = userAutoRotate && camTween.endAutoRotate;
+      }
+    }
+
+    controls.update();
+    for (let i = 0; i < anims.length; i++) anims[i](elapsed, dt);
+    burstSystem.update(dt);
+
+    if (composer) composer.render();
+    else renderer.render(scene, camera);
+
+    updatePoiProjections();
+  }
+  animate();
+  </script>
+</body>
+</html>

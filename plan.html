@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>夜郎开放世界 · 母规则与“前一盘”故事策划（一页纸极简对接版）</title>
+<style>
+  @page { size: A4 portrait; margin: 10mm 11mm; }
+  :root {
+    --ink: #1c222d;
+    --sub: #536072;
+    --gold: #b87924;
+    --gold-bg: #fbf6ec;
+    --teal: #1d6f7a;
+    --teal-bg: #eef7f8;
+    --line: #dde3ec;
+    --paper: #ffffff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #eef1f6;
+    color: var(--ink);
+    font-family: "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", system-ui, sans-serif;
+    line-height: 1.5;
+    padding: 18px 12px;
+  }
+  .sheet {
+    max-width: 860px;
+    margin: 0 auto;
+    background: var(--paper);
+    border-radius: 10px;
+    box-shadow: 0 12px 36px rgba(15, 23, 42, 0.1);
+    padding: 26px 30px 22px;
+    border-top: 5px solid var(--gold);
+  }
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 14px;
+    padding-bottom: 12px;
+    border-bottom: 1.5px solid var(--ink);
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+  }
+  .kicker {
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    color: var(--gold);
+    font-weight: 700;
+    margin-bottom: 3px;
+  }
+  h1 {
+    font-size: 21px;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    color: var(--ink);
+  }
+  .header-meta {
+    text-align: right;
+    font-size: 11.5px;
+    color: var(--sub);
+  }
+  .header-meta strong { color: var(--teal); }
+  .lead {
+    background: linear-gradient(90deg, var(--gold-bg), #f4f9fa);
+    border-left: 3.5px solid var(--gold);
+    padding: 9px 13px;
+    font-size: 12.5px;
+    color: #2c3645;
+    border-radius: 0 6px 6px 0;
+    margin-bottom: 14px;
+  }
+  .section-title {
+    font-size: 13.5px;
+    font-weight: 800;
+    color: var(--ink);
+    letter-spacing: 0.04em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 13px 0 8px;
+  }
+  .section-title .badge {
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 99px;
+    background: var(--ink);
+    color: #fff;
+    font-weight: 700;
+  }
+  .rules-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .rule-box {
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    padding: 9px 11px;
+    background: #fafbfd;
+  }
+  .rule-box h3 {
+    font-size: 12px;
+    color: var(--gold);
+    margin-bottom: 4px;
+  }
+  .rule-box p {
+    font-size: 11.2px;
+    color: #3a4556;
+    line-height: 1.48;
+  }
+  .stories-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .story-card {
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--gold);
+    border-radius: 7px;
+    padding: 10px 12px;
+    background: #fff;
+  }
+  .story-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+    gap: 6px;
+  }
+  .story-island {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: var(--ink);
+  }
+  .story-tag {
+    font-size: 10px;
+    padding: 1.5px 6px;
+    border-radius: 4px;
+    background: var(--gold-bg);
+    color: var(--gold);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .story-title {
+    font-size: 11.8px;
+    font-weight: 700;
+    color: var(--teal);
+    margin-bottom: 4px;
+  }
+  .story-body {
+    font-size: 11px;
+    color: #3b4656;
+    line-height: 1.48;
+    margin-bottom: 5px;
+  }
+  .story-quote {
+    font-size: 11px;
+    color: #7c4d12;
+    background: var(--gold-bg);
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-weight: 600;
+    margin-bottom: 5px;
+  }
+  .story-hook {
+    font-size: 10.5px;
+    color: var(--sub);
+    border-top: 1px dashed var(--line);
+    padding-top: 4px;
+  }
+  .story-hook b { color: var(--teal); }
+  .api-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11.2px;
+    margin-bottom: 10px;
+  }
+  .api-table th {
+    background: #1c2432;
+    color: #fff;
+    text-align: left;
+    padding: 6px 9px;
+    font-weight: 700;
+  }
+  .api-table td {
+    border: 1px solid var(--line);
+    padding: 6px 9px;
+    vertical-align: top;
+    color: #333f50;
+    line-height: 1.44;
+  }
+  .api-table tr:nth-child(even) td { background: #f8fafc; }
+  .api-name { font-weight: 700; color: var(--teal); white-space: nowrap; }
+  .footer-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    background: var(--teal-bg);
+    border: 1px solid #c5e2e6;
+    border-radius: 7px;
+    font-size: 11.3px;
+    color: #1c4c54;
+    flex-wrap: wrap;
+  }
+  .print-btn {
+    padding: 6px 14px;
+    border: none;
+    border-radius: 5px;
+    background: var(--ink);
+    color: #fff;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .print-btn:hover { background: var(--gold); }
+  @media (max-width: 720px) {
+    body { padding: 8px; }
+    .sheet { padding: 16px 14px; }
+    .rules-grid, .stories-grid { grid-template-columns: 1fr; }
+    .header-meta { text-align: left; }
+  }
+  @media print {
+    body { background: #fff; padding: 0; }
+    .sheet { box-shadow: none; border-radius: 0; padding: 0; border-top: 3px solid var(--gold); max-width: 100%; }
+    .print-btn { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="header">
+    <div>
+      <div class="kicker">YELANG BOUNDLESS UTOPIA // OPEN-WORLD MASTER BRIEF</div>
+      <h1>《夜郎开放世界 · 母规则与“前一盘”故事策划》</h1>
+    </div>
+    <div class="header-meta">
+      <div>一页纸极简对接版 · <strong>零冲突开放架构</strong></div>
+      <div>跳出庙堂古装束缚 · 跨时空人间情怀 × 百业共创</div>
+    </div>
+  </div>
+
+  <div class="lead">
+    <strong>核心定位：</strong>不把夜郎写死在“某朝某代、围墙皇城、单一主线”里。先在云海之上立一套<strong>极简母规则</strong>，点亮 <strong>4 座极度戳泪的“前一盘”标杆浮岛</strong>；外围一圈大片泛着微光的空白星域<strong>“虚位以待”</strong>——让后续的导演、川黔风物品牌、文旅伙伴与自由创作者，都能像拼星群一样<strong>零冲突续接</strong>。
+  </div>
+
+  <div class="section-title"><span class="badge">01</span> 三条极简母规则（定调不锁死 · 万物可生长）</div>
+  <div class="rules-grid">
+    <div class="rule-box">
+      <h3>① 空间：内环立魂 × 外环扩岛</h3>
+      <p>中央「石环云门」为无界总入口，内环点亮 4 座首盘样板岛；外环预设无限虚位浮岛槽。后来者认领空岛连桥入网，<strong>物理互不拆台、永不推翻前作</strong>。</p>
+    </div>
+    <div class="rule-box">
+      <h3>② 时间：云外不记年 · 古今同频</h3>
+      <p>凡有执念未了、真情未冷者，皆可在失眠或雨夜推门而入。当代大厂旅人、悬崖守约老人、盛唐民国狂客可同桌碰杯，<strong>彻底跳出单一古装年代枷锁</strong>。</p>
+    </div>
+    <div class="rule-box">
+      <h3>③ 商业：零口号 · 风物即情感信物</h3>
+      <p>严禁“谁大谁小 / 夜郎自大”式直白说教，严禁酒瓶硬贴标。酱酒、古茶、素陶、山珍只作<strong>替人说出深情的信物</strong>登场，润物无声完成品牌种草。</p>
+    </div>
+  </div>
+
+  <div class="section-title"><span class="badge">02</span> “前一盘” 四座首盘浮岛 · 跨度极大的人间戳泪故事样板</div>
+  <div class="stories-grid">
+    <div class="story-card">
+      <div class="story-head">
+        <span class="story-island">01 · 听风田园（西北云巅）</span>
+        <span class="story-tag">现代现实 × 归隐治愈</span>
+      </div>
+      <div class="story-title">《替父筑院的人》</div>
+      <p class="story-body">36 岁刚送走父亲的大厂建筑师陈野，揣着父亲病床前画在烟盒背面的半张草图——“老了回云上盖三间木屋听竹风”。加班第七夜暴雨中他误入云外荒台，丢开钢尺亲手筑起小院。落成夜竹门无风自开，灶头温着一碗粗陶酒，月下竹影晃成当年背他走山路的背影。</p>
+      <div class="story-quote">「爸，这儿风挺大，但屋顶不漏雨了。」</div>
+      <div class="story-hook"><b>续接接口：</b>院外留半条未砌完的青石路与长明灯 → 承接都市疗愈、隐奢民宿、古茶山珍与竹木手作。</div>
+    </div>
+
+    <div class="story-card">
+      <div class="story-head">
+        <span class="story-island">02 · 星光小堡（东北绝巅）</span>
+        <span class="story-tag">轻奇幻 × 半生守约</span>
+      </div>
+      <div class="story-title">《空了五十年的椅子》</div>
+      <p class="story-body">老匠人陆守星在绝巅小堡独守五十年，为让离散的青梅从百里云海外望见灯光，亲手拆掉北面石墙直面银河。流星雨夜，背着旧水壶的女孩踏桥而来——她是故人的孙女，替含笑离世的奶奶，把捂了半辈子的半枚铜扣放回磨出包浆的空木椅。老人颤手拍开埋了五十年的老坛，给空椅满上一碗。</p>
+      <div class="story-quote">「灯没灭过。你奶奶没失约，我也没白等。」</div>
+      <div class="story-hook"><b>续接接口：</b>堡顶旋转青铜星环可投射新岛坐标 → 承接年份藏品老酒、跨代情感大剧与奇幻/科幻支线。</div>
+    </div>
+
+    <div class="story-card">
+      <div class="story-head">
+        <span class="story-island">03 · 守约酒庐（中崖灯火）</span>
+        <span class="story-tag">跨时空群像 × 江湖烟火</span>
+      </div>
+      <div class="story-title">《深夜云崖，古今同醉》</div>
+      <p class="story-body">凌晨两点打烊前，悬崖酒庐挤进三个不同时代的失意人：被踢出局的现代创业老哥、落榜淋雨的盛唐狂客、满身旧伤的民国画痴。起初彼此嫌弃格格不入，直到炭火腊肉飘香、无字糙泥酒分进三只粗碗——隔阂悄然融化，唐客赠诗、画痴蘸酒画舟，原来到头来人类深夜的眼泪与骨气，一千年没变过。</p>
+      <div class="story-quote">「千年灯火换了无数张脸，唯有深夜这碗滚烫，从没凉过。」</div>
+      <div class="story-hook"><b>续接接口：</b>木梁可无限挂客栈信物牌 → 承接单元短剧、KOL跨界客串、佐酒江湖风味与线下主题酒馆。</div>
+    </div>
+
+    <div class="story-card">
+      <div class="story-head">
+        <span class="story-island">04 · 云渡泊岸（深谷灵河）</span>
+        <span class="story-tag">东方超现实 × 匠心摆渡</span>
+      </div>
+      <div class="story-title">《渡河不问名》</div>
+      <p class="story-body">幽蓝灵河尽头，摆渡人老舟二十年只渡被现实世界嫌“太慢太笨”的守艺人。守着最后一口柴窑却无人问津的老窑工，抱着自然开片的素泥碗在码头失神。老舟不劝一句，只把素碗放进绝壁云索吊篮摇上云端；素碗盛满山泉那刻，水面竟清澈折射出全岛万家灯火。</p>
+      <div class="story-quote">「慢一点没关系，真东西总会靠岸。」</div>
+      <div class="story-hook"><b>续接接口：</b>全宇宙唯一法定商业与共创入驻总港 → 一切外部风物与新团队皆可“乘舟过港、乘云索登岛”。</div>
+    </div>
+  </div>
+
+  <div class="section-title"><span class="badge">03</span> 后续第三方“零冲突续接”四项标准接口（Plug-and-Play）</div>
+  <table class="api-table">
+    <thead>
+      <tr>
+        <th style="width:19%;">标准接口层</th>
+        <th style="width:39%;">接口协议规范</th>
+        <th style="width:42%;">零冲突保障与第三方接入方式</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="api-name">① 空间扩岛槽<br/>Space Slot</td>
+        <td>外环预设无限微光浮岛轨道：<strong>未来共创领地 / 川黔风物入驻槽 / 自由筑梦区</strong>，按方位角与海拔登记。</td>
+        <td>每个合作方独立认领一座空白浮岛开发，连桥并网，绝不改动或覆盖既有首盘四座岛。</td>
+      </tr>
+      <tr>
+        <td class="api-name">② 叙事轻耦合<br/>Story Hook</td>
+        <td>不锁单一朝代与终极结局；仅留「石环云门 / 酒庐木梁信物 / 灵河渡舟 / 星环光标」四处轻量暗扣。</td>
+        <td>拍现代温情、古装武侠、非遗纪录片或文旅微电影，彼此独立完片，永不吃书打架。</td>
+      </tr>
+      <tr>
+        <td class="api-name">③ 美学三原色<br/>Visual DNA</td>
+        <td>仅软约束三点：① 浮于云海的岛峰感；② 2700K 暖琥珀灯火 × 6500K 幽蓝云雾；③ 零说教硬广。</td>
+        <td>留足 85% 创作自由，又靠 15% 光影氛围底座让不同团队、不同制作工具的作品浑然一家。</td>
+      </tr>
+      <tr>
+        <td class="api-name">④ 商业风物港<br/>Commerce Dock</td>
+        <td>遵循「一物一舟一岛牌」动线：乘舟入云渡泊岸 → 去喧嚣标签 → 化为情感信物 → 点亮专属岛牌。</td>
+        <td>酱酒、古茶、紫陶、腊味山珍、非遗手作与文旅基地皆可丝滑招商变现，越挂越丰富。</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="footer-bar">
+    <div><strong>配套 3D 开放接口演示沙盘：</strong>内环 4 座首盘浮岛实景运转 + 外环 5 座微光空岛槽，支持手机手指 360° 旋转、一键「✨ 模拟点亮共创空岛」与原创木吉他×古琴伴奏，3 秒直观读懂！</div>
+    <button class="print-btn" onclick="window.print()">打印 / 另存一页 PDF</button>
+  </div>
+</div>
+</body>
+</html>
